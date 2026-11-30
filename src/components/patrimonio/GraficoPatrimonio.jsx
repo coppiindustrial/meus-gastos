@@ -120,13 +120,17 @@ export const COR_ACIMA = 'var(--serie-sobrou)';
 const CALHA_DIR_ACUM = 56;
 const comSinal = (c) => `${c < 0 ? '−' : '+'}${brlCurto(Math.abs(c))}`;
 
-// a escala de `escalaLinear` com o piso NEGATIVO no mesmo passo (min < 0), para o que fica abaixo do zero
+// a escala de `escalaLinear` com o piso NEGATIVO no mesmo passo (min < 0), para o que fica abaixo do zero.
+// O LADO DE BAIXO SÓ COM O QUE ELE PEDE (30/11/2026, a pedido; a regra do "dinheiro que entrou e saiu"): um mês R$ 100
+// abaixo do índice abria o eixo até −R$ 1 mil, um quarto do bloco vazio. Até meio passo: o ponto mais a folga dele, sem
+// marca negativa; maior que isso, o passo inteiro, com as marcas.
 function escalaComPiso(max, min) {
   const base = escalaLinear(max);
   const passo = base.marcas.length > 1 ? base.marcas[1] - base.marcas[0] : base.teto;
-  const piso = min < 0 ? -Math.ceil(-min / passo) * passo : 0;
+  const curta = min < 0 && -min <= passo / 2;
+  const piso = min >= 0 ? 0 : curta ? -(-min * 1.15 + base.teto * 0.04) : -Math.ceil(-min / passo) * passo;
   const marcas = [];
-  for (let v = piso; v <= base.teto; v += passo) marcas.push(v);
+  for (let v = curta ? 0 : piso; v <= base.teto; v += passo) marcas.push(v);
   return { teto: base.teto, piso, passo, marcas, fracao: (v) => (v - piso) / (base.teto - piso) };
 }
 

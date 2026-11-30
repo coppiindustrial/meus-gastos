@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import BalaoGrafico, { useBalao } from '../graficos/BalaoGrafico.jsx';
 import Tooltip from '../Tooltip.jsx';
 import { IconExpandirTudo } from '../icons.jsx';
 import { formatBRL, valorParaCampo } from '../../lib/dinheiro.js';
 import { competenciaCurta, nomeCompetencia } from '../../lib/format.js';
 import { lsGet, lsSet } from '../../lib/storage.js';
+import useLinhasAnimadas, { atributosLinha } from '../../lib/useLinhasAnimadas.js';
 
 // O CUSTO FIXO TOTAL (18/11/2026, a opção B do mockup "Média do custo fixo"): a faixa embaixo das duas tabelas dos Gastos
 // fixos — os fixos lançados à mão + as categorias fixas, mês a mês, e a MÉDIA do custo fixo (a soma das médias).
@@ -14,7 +15,9 @@ import { lsGet, lsSet } from '../../lib/storage.js';
 // POR GRUPO (23/11/2026, a opção B do mockup "Custo fixo por grupo", a pedido: "aparecer o somatório das categorias, se não
 // fica difícil de analisar"): uma linha por GRUPO da categoria (Casa, Carro…), com a barra da cor e quanto ele pesa na média
 // do custo fixo; a seta abre as duas partes dele, "Fixos à mão" e "Categorias fixas" (só as que ele tem). ⇕ abre ou
-// recolhe todos; os abertos ficam lembrados no navegador (`custo_fixo_abertos`, só os ids dos grupos).
+// recolhe todos; os abertos ficam lembrados no navegador (`custo_fixo_abertos`, só os ids dos grupos). ABRIR E RECOLHER
+// ANIMADO (30/11/2026, a pedido): o `useLinhasAnimadas` de toda tabela que recolhe — as partes ficam montadas e escondidas,
+// e o Total (`data-segue`) desliza junto com as de baixo.
 // `custo`: o de `custoFixoDoAno`. `hoje`: 'AAAA-MM'. `modo`: 'valor' | 'variacao'.
 
 const LARG = 280;
@@ -35,6 +38,14 @@ export default function CustoFixoTotal({ custo, hoje, modo = 'valor' }) {
   const [mao, cats, total] = linhas;
   const todosAbertos = grupos.length > 0 && grupos.every((g) => abertos.has(g.id));
   const alternar = (id) => { const s = new Set(abertos); if (s.has(id)) s.delete(id); else s.add(id); setAbertos(s); };
+  const caixaRef = useRef(null);
+  const todas = useMemo(() => grupos.flatMap((g, gi) => [
+    { id: `g:${g.id}`, gi, g, tipo: 'grupo' },
+    ...(g.mao ? [{ id: `p:${g.id}:mao`, gi, g, tipo: 'parte', parte: g.mao, nome: 'Fixos à mão' }] : []),
+    ...(g.cats ? [{ id: `p:${g.id}:cats`, gi, g, tipo: 'parte', parte: g.cats, nome: 'Categorias fixas' }] : []),
+  ]), [grupos]);
+  const visiveis = useMemo(() => todas.filter((x) => x.tipo === 'grupo' || abertos.has(x.g.id)), [todas, abertos]);
+  const desenhadas = useLinhasAnimadas(todas, visiveis, caixaRef);
 
   // o que cada célula soma, por parte: o grupo (`gi`) ou o total (-1)
   const partesDe = (gi) => (gi < 0 ? { mao, cats, total } : { mao: grupos[gi].mao, cats: grupos[gi].cats, total: grupos[gi].total });
@@ -95,13 +106,13 @@ export default function CustoFixoTotal({ custo, hoje, modo = 'valor' }) {
 
   const th = 'h-[30px] border-b border-r border-gray-300 bg-hx-f9fafb px-2 text-right text-[11px] font-semibold uppercase tracking-wide text-gray-500';
   // uma linha da faixa: `tipo` 'grupo' | 'parte' | 'total'
-  const linha = ({ chave, gi, parte, tipo, nome }) => {
+  const linha = ({ chave, gi, parte, tipo, nome, attrs }) => {
     const ehTotal = tipo === 'total';
     const ehParte = tipo === 'parte';
     const fundo = ehTotal ? 'bg-hx-f9fafb' : 'bg-white';
     const texto = ehTotal ? 'text-gray-900' : ehParte ? 'text-gray-500' : 'text-gray-800';
     return (
-      <tr key={chave} className={ehTotal ? 'font-semibold' : ehParte ? 'text-[12px]' : 'font-medium'}>
+      <tr key={chave} {...attrs} className={ehTotal ? 'font-semibold' : ehParte ? 'text-[12px]' : 'font-medium'}>
         <td className={`sticky left-0 z-10 border-r border-gray-300 text-left ${ehParte ? 'h-[28px] pl-[34px] pr-3' : 'h-[34px] px-3'} ${ehTotal ? '' : 'border-b border-b-gray-100'} ${texto} ${fundo}`}
           style={ehTotal ? { boxShadow: 'inset 3px 0 0 var(--origem-fixo)' } : tipo === 'grupo' ? { boxShadow: `inset 3px 0 0 ${grupos[gi].cor}` } : undefined}>
           {nome}
@@ -154,7 +165,7 @@ export default function CustoFixoTotal({ custo, hoje, modo = 'valor' }) {
           </Tooltip>
         )}
       </div>
-      <div className="overflow-auto rounded-lg border border-gray-300 bg-white" style={{ scrollPaddingLeft: 210 }}>
+      <div ref={caixaRef} className="overflow-auto rounded-lg border border-gray-300 bg-white" style={{ scrollPaddingLeft: 210 }}>
         <table className="w-full min-w-[1080px] table-fixed border-separate border-spacing-0 text-[12.5px]">
           <colgroup><col style={{ width: 210 }} />{comps.map((c) => <col key={c} />)}<col style={{ width: 84 }} /></colgroup>
           <thead>
@@ -171,15 +182,12 @@ export default function CustoFixoTotal({ custo, hoje, modo = 'valor' }) {
           </thead>
           <tbody>
             {grupos.length > 0
-              ? grupos.flatMap((g, gi) => [
-                linha({ chave: g.id, gi, parte: g.total, tipo: 'grupo', nome: nomeDoGrupo(g) }),
-                ...(abertos.has(g.id) ? [
-                  g.mao && linha({ chave: `${g.id}-mao`, gi, parte: g.mao, tipo: 'parte', nome: 'Fixos à mão' }),
-                  g.cats && linha({ chave: `${g.id}-cats`, gi, parte: g.cats, tipo: 'parte', nome: 'Categorias fixas' }),
-                ].filter(Boolean) : []),
-              ])
+              ? desenhadas.map(({ linha: x, estado }) => linha({
+                chave: x.id, gi: x.gi, tipo: x.tipo, attrs: atributosLinha(x.id, estado),
+                ...(x.tipo === 'grupo' ? { parte: x.g.total, nome: nomeDoGrupo(x.g) } : { parte: x.parte, nome: x.nome }),
+              }))
               : [mao, cats].map((l) => linha({ chave: l.chave, gi: -1, parte: l, tipo: 'parte', nome: l.nome }))}
-            {linha({ chave: 'total', gi: -1, parte: total, tipo: 'total', nome: total.nome })}
+            {linha({ chave: 'total', gi: -1, parte: total, tipo: 'total', nome: total.nome, attrs: { 'data-segue': '' } })}
           </tbody>
         </table>
       </div>

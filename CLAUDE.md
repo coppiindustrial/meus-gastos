@@ -429,7 +429,8 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   EM REAIS, A LINHA VIOLETA DO GANHO ACIMA DO ÍNDICE — 24/11/2026, o mockup "Ganho acima do índice": em cada mês fechado,
   o rendeu − o que o índice daria (`ganhoAcimaDoIndice` em lib/patrimonio.js, testada; o mês em andamento fica fora), e a
   chave "A linha: No mês | Acumulado" na linha da legenda (`patrimonio_rendeu_linha`); no mês, o eixo da esquerda ganha a
-  parte negativa (`escalaComPiso`); no acumulado, o eixo dele à direita com o zero no mesmo lugar; o balão diz os dois),
+  parte negativa (`escalaComPiso`; até meio passo abaixo do zero, só o espaço do ponto, sem marca negativa — 30/11/2026, a
+  pedido: um mês R$ 100 abaixo abria o eixo até −R$ 1 mil); no acumulado, o eixo dele à direita com o zero no mesmo lugar; o balão diz os dois),
   o IR e quando ele cai, VENCIMENTOS (a linha do tempo por mês — já venceu, volta, reaplica, a marca de hoje, clicar filtra
   — e as abas Próximos | Histórico: o valor do dia, o IR, o líquido e para onde foi; o que venceu há até 30 dias fica PARA
   AVALIAR até o "Visto", `inv_aportes.vencimento_visto`, migration 026), o dinheiro que entrou e saiu (barras divergentes; SÓ OS MESES COM MOVIMENTO — 09/11/2026, a opção A do mockup: entre dois distantes a quebra "//" e "N meses sem nada", `mesesComMovimento` em lib/patrimonio.js; a vaga MEDIDA encurta os rótulos no bloco estreito; a saída de até meio passo do eixo ganha só o espaço dela embaixo do zero, sem marca negativa — 18/11/2026: R$ 700 abriam o eixo até −R$ 50 mil),
@@ -696,7 +697,8 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   B do mockup "Custo fixo por grupo", a pedido: "aparecer o somatório das categorias"): uma linha por GRUPO da categoria
   (os fixos à mão + as categorias fixas dele — `grupos` de `custoFixoDoAno`, que recebe `categorias` para a ordem; testada:
   os grupos fecham com o total), com a barra da cor e quanto ele pesa na média ("43%"); a seta abre "Fixos à mão" e
-  "Categorias fixas" (só as que ele tem), ⇕ abre ou recolhe todos (lembrado em `custo_fixo_abertos`, só os ids); o
+  "Categorias fixas" (só as que ele tem), ⇕ abre ou recolhe todos (lembrado em `custo_fixo_abertos`, só os ids), ANIMADO
+  com o `useLinhasAnimadas` (30/11/2026, a pedido; o Total com `data-segue` desliza junto); o
   "Custo fixo total" embaixo. A CATEGORIA PARCELADA (19/11/2026,
   a opção B do mockup "Parcelamento da categoria fixa"; migration 034: `fixo_parcelas`, `fixo_inicio`, `fixo_renova`): o
   seguro em 8 parcelas, pelo histórico, parecia "todo mês" e o previsto seguia para sempre. CLICAR NO NOME da categoria na
