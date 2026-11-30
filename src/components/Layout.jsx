@@ -132,12 +132,12 @@ const Fase = ({ n }) => <span className="ml-1 shrink-0 text-[10.5px] font-medium
 
 function Marca() {
   return (
-    <Link to="/" aria-label="Meus Gastos, página inicial" className="flex flex-1 min-w-0 items-center gap-2.5 rounded-[9px]">
+    <Link to="/" aria-label="Minhas finanças, página inicial" className="flex flex-1 min-w-0 items-center gap-2.5 rounded-[9px]">
       <div className="h-9 w-9 rounded-[9px] overflow-hidden shrink-0 flex items-center justify-center">
         <img src={ICONE_APP} alt="" className="h-full w-full object-contain" />
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-[13.5px] font-bold text-hx-20262f leading-[1.15] tracking-[-0.01em] truncate">Meus Gastos</div>
+        <div className="text-[13.5px] font-bold text-hx-20262f leading-[1.15] tracking-[-0.01em] truncate">Minhas finanças</div>
         <div className="text-[10.5px] font-medium text-hx-9aa1ac leading-tight truncate">Finanças pessoais</div>
       </div>
     </Link>

@@ -60,7 +60,7 @@ export default function LayoutMovel({ children }) {
   const [rolou, setRolou] = useState(false);
   const [slotTopo, setSlotTopo] = useState(null); // a segunda linha do topo (`useSlotTopo`)
   const atual = SECOES_MOVEL.find((s) => (s.to === '/' ? pathname === '/' : pathname.startsWith(s.to)));
-  const titulo = atual?.label ?? [...SOLTOS, ...TELAS].find((t) => t.to !== '/' && pathname.startsWith(t.to))?.label ?? 'Meus Gastos';
+  const titulo = atual?.label ?? [...SOLTOS, ...TELAS].find((t) => t.to !== '/' && pathname.startsWith(t.to))?.label ?? 'Minhas finanças';
 
   // Trocar de tela fecha a gaveta e a folha.
   useEffect(() => { setGaveta(false); setFolha(false); }, [pathname]);
@@ -143,7 +143,7 @@ export default function LayoutMovel({ children }) {
         <div className="mb-2 flex items-center gap-[10px] px-2">
           <img src={ICONE_APP} alt="" className="h-[32px] w-[32px] rounded-[8px]" />
           <div className="min-w-0">
-            <div className="text-[15px] font-bold text-gray-900">Meus Gastos</div>
+            <div className="text-[15px] font-bold text-gray-900">Minhas finanças</div>
             <div className="text-[11.5px] text-gray-500">Finanças pessoais</div>
           </div>
         </div>

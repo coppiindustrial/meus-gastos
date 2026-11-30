@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 // aba encolhe: o navegador corta pelo fim, então o que sobra é justamente o que distingue. O
 // separador é `·` e não `—` porque vários títulos já têm um travessão dentro ("Painel — Brasil"), e
 // dois travessões na mesma linha deixam de separar coisa alguma.
-const APP = 'Meus Gastos';
+const APP = 'Minhas finanças';
 export const PADRAO = APP;
 
 // Aplica o título enquanto a tela estiver montada. Passar nulo/vazio NÃO faz nada — é o que permite

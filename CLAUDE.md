@@ -1,5 +1,9 @@
 # Meus Gastos
 
+O NOME À VISTA DO APP É "MINHAS FINANÇAS" (30/11/2026, a pedido): a barra lateral, o login, o topo do celular, a aba do
+navegador (`useTituloAba`), o `<title>` e o manifesto; no atalho da tela inicial, "Finanças". O repositório, a pasta, o
+endereço (/meus-gastos/) e os comentários seguem "Meus Gastos".
+
 Sistema web pessoal de finanças (gastos, entradas, faturas de cartão e patrimônio) que substitui a planilha
 `OneDrive\CONTAS\Gastos\Gastos total.xlsx`. Usuário único. **Tudo é preenchido no computador; o celular só
 visualiza** (atalho na tela inicial). Código, comentários e UI **em português**.

@@ -79,7 +79,7 @@ export default function Login() {
         {/* Marca compacta no celular, onde o painel não existe. */}
         <div className="mb-7 text-center md:hidden">
           <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="mx-auto mb-3 h-14 w-14 rounded-[12px]" />
-          <div className="text-[15px] font-bold text-hx-1b1e3a">Meus Gastos</div>
+          <div className="text-[15px] font-bold text-hx-1b1e3a">Minhas finanças</div>
         </div>
 
         <div className="mx-auto w-full max-w-[320px]">

@@ -145,7 +145,7 @@ export function PainelMarca({ largura = 456, children }) {
 
       <div className="relative flex items-center gap-3">
         <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="h-[44px] w-[44px] rounded-[10px]" />
-        <span className="text-[17px] font-bold tracking-[-0.01em] text-white">Meus Gastos</span>
+        <span className="text-[17px] font-bold tracking-[-0.01em] text-white">Minhas finanças</span>
       </div>
       {children}
     </div>
