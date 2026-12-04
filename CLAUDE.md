@@ -267,7 +267,9 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   fixo novo, corrige o fixo, avulso) — a prévia mostra exatamente o plano, e `api/extrato.js` grava.
 - Decisões do usuário: entradas do extrato ficam de fora (lançadas à mão) — a não ser com "Trazer as entradas" na
   prévia (30/10/2026, lembrado em `extrato_entradas`): o crédito vira entrada (categoria da regra só se for de
-  entrada), e o já lançado à mão (mesmo valor, até 3 dias — `entradasManuais`) fica de fora; pagamento de fatura e investimentos
+  entrada), e o já lançado à mão (mesmo valor, até 3 dias — `entradasManuais`) fica de fora; SÓ ALGUMAS (04/12/2026, a
+  pedido: era tudo ou nada): a lista "Entradas do extrato" no alto da prévia marca uma a uma (`soEntradasEscolhidas`,
+  testada; o interruptor marca todas ou nenhuma e fica pela metade com algumas; a marca de uma não é lembrada); pagamento de fatura e investimentos
   (RDB, dinheiro guardado) sempre de fora; transferência entre contas próprias por REGRA DE IGNORAR
   (`regras.ignorar`, migration 005 — também vale nas faturas); pagamento cuja categoria é a de uma recorrência
   vigente vira o fixo do mês com o valor real (se o fixo já foi lançado à mão, o valor é corrigido).

@@ -5,6 +5,7 @@ import Spinner from '../components/Spinner.jsx';
 import AreaArrastar from '../components/AreaArrastar.jsx';
 import { Etiqueta } from '../components/Comuns.jsx';
 import Toggle from '../components/Toggle.jsx';
+import Checkbox from '../components/Checkbox.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { listarCategorias } from '../api/cadastros.js';
 import { listarRegrasParaClassificar } from '../api/faturas.js';
@@ -14,7 +15,7 @@ import { entradasManuais, fixosLancados, gravarExtrato, idsJaImportados } from '
 import { registrarImportacao } from '../api/importacoes.js';
 import { periodoDasLinhas } from '../lib/importacoes.js';
 import { lerExtrato } from '../lib/lerExtrato.js';
-import { planejarExtrato } from '../lib/planoExtrato.js';
+import { planejarExtrato, soEntradasEscolhidas } from '../lib/planoExtrato.js';
 import { criarClassificador } from '../lib/classificar.js';
 import { formatBRL } from '../lib/dinheiro.js';
 import { formatDate } from '../lib/format.js';
@@ -26,7 +27,8 @@ import { lsGet, lsSet } from '../lib/storage.js';
 // transferências entre as suas contas) → importar. Com a prévia, o pop-up cresce para o painel dos ampliados
 // (1100px, 90% da altura) e o rodapé com o "Importar" fica preso embaixo.
 // Decisões (2026-10-27): entradas continuam à mão — a não ser que a pessoa ligue "Trazer as entradas" (30/10/2026, a
-// preferência fica lembrada; a que já foi lançada à mão não entra de novo); pagamento de fatura e investimentos ficam de fora;
+// preferência fica lembrada; a que já foi lançada à mão não entra de novo) ou MARQUE ALGUMAS na lista "Entradas do
+// extrato" (04/12/2026, a pedido: antes era tudo ou nada); pagamento de fatura e investimentos ficam de fora;
 // o pagamento de um gasto fixo vira o fixo do mês com o valor real. Cada importação vai para o histórico, com o
 // que desfazê-la. `arquivo`: o File já escolhido no "Importar arquivos" (abre direto na prévia).
 const IGNORAR = '__ignorar';
@@ -86,6 +88,40 @@ function SemRegra({ grupo, categorias, onCriar, onCategoriaCriada, escolhida, on
   );
 }
 
+// AS ENTRADAS QUE PODEM VIR, uma por linha, para marcar só algumas. A linha inteira marca.
+function EntradasDoExtrato({ entradas, escolhida, onAlternar, onTodas, nomeCat, desabilitada }) {
+  const n = entradas.filter((p) => escolhida(p.linha)).length;
+  const todas = n === entradas.length;
+  return (
+    <section className={`overflow-hidden rounded-md border border-gray-200 ${desabilitada ? 'pointer-events-none opacity-60' : ''}`}>
+      <header className="flex items-center gap-3 border-b border-gray-200 bg-hx-f9fafb px-4 py-2.5">
+        <Checkbox size="sm" checked={todas} indeterminate={n > 0} onChange={() => onTodas(!todas)} title={todas ? 'Desmarcar todas' : 'Marcar todas'} />
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-gray-800">Entradas do extrato ({n} de {entradas.length})</h2>
+          <p className="text-xs text-gray-500">Marque as que devem entrar. As outras ficam de fora e podem vir depois, importando o mesmo arquivo de novo.</p>
+        </div>
+      </header>
+      <ul className="divide-y divide-gray-100">
+        {entradas.map((p) => {
+          const marcada = escolhida(p.linha);
+          return (
+            <li key={p.linha.id_externo} onClick={() => onAlternar(p.linha)} className="flex cursor-pointer items-center gap-3 px-4 py-2 text-sm hover:bg-hx-f9fafb">
+              {/* o clique na caixa não chega à linha: senão marcaria e desmarcaria */}
+              <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
+                <Checkbox size="sm" checked={marcada} onChange={() => onAlternar(p.linha)} title={`Trazer ${p.linha.nome}`} />
+              </span>
+              <span className="w-[80px] shrink-0 tabular-nums text-gray-500">{formatDate(p.linha.data)}</span>
+              <span className={`min-w-0 flex-1 truncate ${marcada ? 'text-gray-800' : 'text-gray-500'}`} title={p.linha.descricao_original}>{p.linha.nome}</span>
+              {p.categoriaId && <Etiqueta>{nomeCat(p.categoriaId)}</Etiqueta>}
+              <span className={`w-[110px] shrink-0 text-right tabular-nums ${marcada ? 'text-green-700' : 'text-gray-500'}`}>{formatBRL(p.linha.valor_centavos)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export default function ImportarExtrato({ arquivo: arquivoInicial = null, onFechar, onImportado }) {
   const toast = useToast();
   const [base, setBase] = useState(null); // { categorias, regras, recorrencias, fixos }
@@ -93,7 +129,10 @@ export default function ImportarExtrato({ arquivo: arquivoInicial = null, onFech
   const [ja, setJa] = useState(new Set());
   const [manuais, setManuais] = useState([]);
   const [comEntradas, setComEntradasEstado] = useState(() => lsGet(LS_ENTRADAS) === 'sim');
-  const setComEntradas = (v) => { setComEntradasEstado(v); lsSet(LS_ENTRADAS, v ? 'sim' : ''); };
+  // "Trazer as entradas" é todas ou nenhuma (o lembrado); `marcas` são as mexidas uma a uma, só deste arquivo: { id: true | false }.
+  const [marcas, setMarcas] = useState({});
+  const setComEntradas = (v) => { setComEntradasEstado(v); setMarcas({}); lsSet(LS_ENTRADAS, v ? 'sim' : ''); };
+  const escolhida = useCallback((l) => marcas[l.id_externo] ?? comEntradas, [marcas, comEntradas]);
   const [erro, setErro] = useState('');
   const [gravando, setGravando] = useState(false);
   const [andamento, setAndamento] = useState('');
@@ -117,6 +156,7 @@ export default function ImportarExtrato({ arquivo: arquivoInicial = null, onFech
       setManuais(per.de ? await entradasManuais(maisDias(per.de, -3), maisDias(per.ate, 3)) : []);
       setArquivo({ nome: f.name, linhas });
       setSoAgora({}); // o "só desta vez" é deste arquivo
+      setMarcas({});
     } catch (err) { setArquivo(null); setErro(err.message); }
   };
   // Veio do "Importar arquivos" com o arquivo na mão: abre direto a prévia dele.
@@ -126,15 +166,17 @@ export default function ImportarExtrato({ arquivo: arquivoInicial = null, onFech
     if (!arquivo || !base) return null;
     return planejarExtrato(arquivo.linhas, {
       classificar: criarClassificador(base.regras), recorrencias: base.recorrencias, fixosLancados: base.fixos, jaImportados: ja,
-      entradas: comEntradas, entradasManuais: manuais, ehEntrada: (id) => base.categorias.find((c) => c.id === id)?.grupo?.tipo === 'entrada',
+      entradas: true, entradasManuais: manuais, ehEntrada: (id) => base.categorias.find((c) => c.id === id)?.grupo?.tipo === 'entrada',
     });
-  }, [arquivo, base, ja, comEntradas, manuais]);
-  // O plano com as escolhas "só desta vez": a linha sem regra ganha a categoria (ou fica de fora) só nesta importação.
-  const plano = useMemo(() => planoBase && planoBase.map((p) => {
+  }, [arquivo, base, ja, manuais]);
+  const entradas = useMemo(() => (planoBase ?? []).filter((p) => p.acao === 'entrada'), [planoBase]); // as que podem vir
+  // O plano com as entradas escolhidas e as escolhas "só desta vez": a linha sem regra ganha a categoria (ou fica de fora)
+  // só nesta importação.
+  const plano = useMemo(() => planoBase && soEntradasEscolhidas(planoBase, escolhida).map((p) => {
     const e = p.acao === 'avulso' && !p.categoriaId ? soAgora[p.linha.contraparte] : null;
     if (!e) return p;
     return e === IGNORAR ? { ...p, acao: 'ignorar', motivo: 'de fora só desta vez' } : { ...p, categoriaId: e, soAgora: true };
-  }), [planoBase, soAgora]);
+  }), [planoBase, soAgora, escolhida]);
 
   const nomeCat = useCallback((id) => base?.categorias.find((c) => c.id === id)?.nome ?? '—', [base]);
 
@@ -164,7 +206,7 @@ export default function ImportarExtrato({ arquivo: arquivoInicial = null, onFech
   const aGravar = [...gastos, ...conta('entrada')];
   const totalGravar = gastos.reduce((s, p) => s + -p.linha.valor_centavos, 0);
   const totalEntradas = conta('entrada').reduce((s, p) => s + p.linha.valor_centavos, 0);
-  const nCreditos = (arquivo?.linhas ?? []).filter((l) => l.valor_centavos > 0).length;
+  const nEntradas = conta('entrada').length;
 
   const importar = async () => {
     setGravando(true);
@@ -197,7 +239,7 @@ export default function ImportarExtrato({ arquivo: arquivoInicial = null, onFech
           <p>
             Exporte o extrato da conta no app do Nubank (CSV) e escolha o arquivo. Ficam de fora o pagamento da fatura do cartão,
             os investimentos (RDB, dinheiro guardado) e o que uma regra mandar ignorar. As entradas também, a não ser que você
-            ligue “Trazer as entradas” na prévia (a que já foi lançada à mão não entra de novo).
+            as marque na prévia, todas ou só algumas (a que já foi lançada à mão não entra de novo).
             Pagamento de gasto fixo vira o fixo do mês com o valor real.
           </p>
           {arquivo && !base ? <p className="flex items-center gap-2 text-gray-500"><Spinner className="h-4 w-4" /> Lendo as regras…</p> : (
@@ -210,20 +252,24 @@ export default function ImportarExtrato({ arquivo: arquivoInicial = null, onFech
         <div className="flex min-h-full flex-col">
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-gray-100 px-5 py-3 text-sm text-gray-700">
             <span><strong>{gastos.length}</strong> gastos a importar · {formatBRL(totalGravar)}</span>
-            {comEntradas && <span className="text-green-700"><strong>{conta('entrada').length}</strong> entradas · {formatBRL(totalEntradas)}</span>}
+            {nEntradas > 0 && <span className="text-green-700"><strong>{nEntradas}</strong> {nEntradas === 1 ? 'entrada' : 'entradas'} · {formatBRL(totalEntradas)}</span>}
             <span><strong>{conta('fixo_novo').length + conta('fixo_corrigir').length}</strong> como gasto fixo</span>
             <span><strong>{conta('ignorar').length}</strong> fora</span>
             {conta('ja').length > 0 && <span><strong>{conta('ja').length}</strong> já importadas</span>}
             <span className="flex-1" />
-            {nCreditos > 0 && (
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-gray-700" title="Os créditos do extrato (Pix recebido, salário…) entram como entradas. A que você já lançou à mão (mesmo valor, até 3 dias) fica de fora.">
-                <Toggle compacto checked={comEntradas} onChange={setComEntradas} rotulo="Trazer as entradas" disabled={gravando} /> Trazer as entradas ({nCreditos})
+            {entradas.length > 0 && (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-gray-700" title="Os créditos do extrato (Pix recebido, salário…) entram como entradas: todas, ou só as que você marcar na lista. A que você já lançou à mão (mesmo valor, até 3 dias) fica de fora.">
+                <Toggle compacto checked={nEntradas === entradas.length} misto={nEntradas > 0 && nEntradas < entradas.length} onChange={setComEntradas} rotulo="Trazer as entradas" disabled={gravando} /> Trazer as entradas ({nEntradas} de {entradas.length})
               </label>
             )}
             <button type="button" onClick={() => setArquivo(null)} disabled={gravando} className="text-[12px] text-gray-500 underline underline-offset-2 hover:text-gray-800">Escolher outro arquivo</button>
           </div>
 
           <div className="flex-1 space-y-4 px-5 py-4">
+            {entradas.length > 0 && (
+              <EntradasDoExtrato entradas={entradas} escolhida={escolhida} nomeCat={nomeCat} desabilitada={gravando} onTodas={setComEntradas}
+                onAlternar={(l) => setMarcas((m) => ({ ...m, [l.id_externo]: !(m[l.id_externo] ?? comEntradas) }))} />
+            )}
             {semRegra.length > 0 && (
               <section className="overflow-hidden rounded-md border border-gray-200">
                 <header className="border-b border-gray-200 bg-hx-f9fafb px-4 py-2.5">

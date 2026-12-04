@@ -52,3 +52,10 @@ export function planejarExtrato(linhas, { classificar, recorrencias, fixosLancad
     return { linha, acao: 'avulso', categoriaId };
   });
 }
+
+// ESCOLHER QUAIS ENTRADAS VÊM (04/12/2026, a pedido: antes era tudo ou nada). O plano é feito com `entradas: true` (todas
+// as que podem vir) e aqui a que não foi escolhida fica de fora. `escolhida(linha)` → true ou false.
+export const MOTIVO_NAO_ESCOLHIDA = 'entrada não escolhida';
+export function soEntradasEscolhidas(plano, escolhida) {
+  return plano.map((p) => (p.acao === 'entrada' && !escolhida(p.linha) ? { ...p, acao: 'ignorar', motivo: MOTIVO_NAO_ESCOLHIDA } : p));
+}

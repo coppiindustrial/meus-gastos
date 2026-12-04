@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planejarExtrato } from '../src/lib/planoExtrato.js';
+import { planejarExtrato, soEntradasEscolhidas } from '../src/lib/planoExtrato.js';
 import { criarClassificador } from '../src/lib/classificar.js';
 
 const L = (id, data, valor, contraparte, descricao_original = `Pix - ${contraparte}`) => ({ id_externo: id, data, valor_centavos: valor, contraparte, descricao_original });
@@ -81,4 +81,19 @@ test('trazer as entradas: o crédito vira entrada; o de uma conta sua e o já la
   assert.equal(com[2].motivo, 'já lançada à mão (09/09)');
   assert.equal(com[3].categoriaId, null);
   assert.equal(com[4].motivo, 'investimento');
+});
+
+test('escolher as entradas: a não escolhida fica de fora, e o resto do plano não muda', () => {
+  const linhas = [
+    L('e1', '2026-09-05', 800000, 'EMPRESA X'),
+    L('e2', '2026-09-06', 5000, 'FULANO'),
+    L('g1', '2026-09-07', -3000, 'LOJA NOVA'),
+    L('e3', '2026-09-08', 7000, 'EU MESMO'), // de uma conta sua: nem escolhida entra
+  ];
+  const todas = planejarExtrato(linhas, { classificar, recorrencias: [], fixosLancados: [], jaImportados: new Set(), entradas: true });
+  const so = soEntradasEscolhidas(todas, (l) => l.id_externo !== 'e1');
+  assert.deepEqual(so.map((x) => x.acao), ['ignorar', 'entrada', 'avulso', 'ignorar']);
+  assert.equal(so[0].motivo, 'entrada não escolhida');
+  assert.equal(so[3].motivo, 'regra de ignorar');
+  assert.deepEqual(soEntradasEscolhidas(todas, () => true), todas);
 });
