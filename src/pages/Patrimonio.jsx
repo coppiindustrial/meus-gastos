@@ -128,6 +128,9 @@ export default function Patrimonio() {
   const ctrlRendeu = useDestaqueSeries();
   const ctrlEntrou = useDestaqueSeries();
   const ir = () => navigate('/investimentos');
+  // o ↗ da linha dos blocos: a Renda fixa com o investimento aberto e o aporte aceso (`?inv=&aporte=`, lido e tirado de lá)
+  const abrirAporte = (item) => navigate(`/investimentos?inv=${item.inv.id}&aporte=${item.ap.id}`);
+  const abrirInvestimento = (inv) => navigate(`/investimentos?inv=${inv.id}`);
   const hoje = d.hoje;
   const hojeComp = hoje.slice(0, 7);
 
@@ -320,9 +323,9 @@ export default function Patrimonio() {
             </div>
           </section>
         );
-      case 'pt_ir': return <BlocoIR grupos={irPorAliquota(abertos)} quedas={quedas} total={t.vale} irTotal={t.ir} iofTotal={t.iof} />;
+      case 'pt_ir': return <BlocoIR grupos={irPorAliquota(abertos)} quedas={quedas} total={t.vale} irTotal={t.ir} iofTotal={t.iof} abertos={abertos} hoje={hoje} cores={cores} />;
       case 'pt_vencimentos':
-        return <BlocoVencimentos venc={venc} linha={linha} aba={vencAba} onAba={setVencAba} cores={cores} comVisto={comVisto} onVisto={marcarVisto} onInvestimentos={movel ? undefined : ir} />;
+        return <BlocoVencimentos venc={venc} linha={linha} aba={vencAba} onAba={setVencAba} cores={cores} comVisto={comVisto} onVisto={marcarVisto} onInvestimentos={movel ? undefined : ir} onAbrir={movel ? undefined : abrirAporte} />;
       case 'pt_entrou':
         return (
           <section className="card flex flex-col overflow-hidden p-5">
@@ -334,7 +337,7 @@ export default function Patrimonio() {
       case 'pt_livre': return <BlocoLiquidez degraus={degraus} />;
       case 'pt_proventos':
         return <BlocoProventos posicoes={rv.carteira?.posicoes ?? []} comps={mesesP.map((m) => m.competencia)} hoje={hoje} textoPer={textoPer} />;
-      case 'pt_investimentos': return <TabelaInvestimentos linhas={porInvestimento(abertos, venc.proximos, hoje)} cores={cores} onInvestimentos={ir} />;
+      case 'pt_investimentos': return <TabelaInvestimentos linhas={porInvestimento(abertos, venc.proximos, hoje)} cores={cores} onInvestimentos={movel ? undefined : ir} onAbrir={movel ? undefined : abrirInvestimento} />;
       default: return null;
     }
   };

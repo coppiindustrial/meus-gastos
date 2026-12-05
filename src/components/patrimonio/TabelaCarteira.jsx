@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Tooltip from '../Tooltip.jsx';
 import Toggle from '../Toggle.jsx';
 import { DivisorFaixa, Trilho as TrilhoFaixa } from '../filtros/FaixaFiltros.jsx';
@@ -123,7 +123,7 @@ const COLUNAS = [
 const LARGURA_ACOES = 112;
 const LARGURA_MINIMA = 1400;
 
-export default function TabelaCarteira({ carteira, hoje, movel, acoes, mostrarEncerrados, onEncerrados, inicio = null }) {
+export default function TabelaCarteira({ carteira, hoje, movel, acoes, mostrarEncerrados, onEncerrados, inicio = null, realce = null }) {
   const reais0 = formatos(false);
   const [centavos, setCentavosEstado] = useState(() => lsGet('carteira_centavos') === '1');
   const setCentavos = (v) => { lsSet('carteira_centavos', v ? '1' : '0'); setCentavosEstado(v); };
@@ -163,7 +163,24 @@ export default function TabelaCarteira({ carteira, hoje, movel, acoes, mostrarEn
 
   const th0 = 'sticky top-0 z-20 whitespace-nowrap border-b border-gray-200 bg-hx-f9fafb px-3 py-2 text-[10.5px] font-semibold uppercase tracking-wide text-gray-500';
   const desk = (c) => (c.desk && movel ? 'hidden' : '');
-  const aceso = (id) => (sobLinha === id ? 'gm-acesa' : '');
+  // A LINHA PEDIDA (`realce`: { inv, aporte }, o ↗ do Patrimônio): abre a instituição e o investimento, rola até o aporte
+  // (ou o investimento, se o aporte já saiu da carteira) e o acende por uns segundos
+  const [marcado, setMarcado] = useState(null);
+  useEffect(() => {
+    if (!realce) return undefined;
+    const g = grupos.find((x) => x.investimentos.some((i) => i.inv.id === realce.inv));
+    if (!g) return undefined;
+    setFechadas((s) => { const n = new Set(s); n.delete(`g:${g.instituicao}`); n.delete(`i:${realce.inv}`); return n; });
+    const x = g.investimentos.find((i) => i.inv.id === realce.inv);
+    const id = realce.aporte && x.aportes.some((it) => it.ap.id === realce.aporte) ? `a:${realce.aporte}` : `i:${realce.inv}`;
+    setMarcado(id);
+    const quadro = requestAnimationFrame(() => requestAnimationFrame(() => {
+      caixaRef.current?.querySelector(`[data-linha="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }));
+    const fim = setTimeout(() => setMarcado(null), 3000);
+    return () => { cancelAnimationFrame(quadro); clearTimeout(fim); };
+  }, [realce]); // eslint-disable-line react-hooks/exhaustive-deps
+  const aceso = (id) => (sobLinha === id || marcado === id ? 'gm-acesa' : '');
 
   // o BALÃO: a conta do "Vale hoje" de um aporte, ou o IR dele
   const info = (() => {

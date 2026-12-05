@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calendario, fator, mesAMes, montarCarteira, posicaoDoAporte } from '../src/lib/carteira.js';
 import {
-  cascataDoPatrimonio, escadaDeLiquidez, ganhoAcimaDoIndice, filtrarCarteira, irPorAliquota, linhaDoTempoVencimentos, mesesComMovimento, noPeriodo, opcoesDePeriodo, porInvestimento, proximasQuedas,
+  cascataDoPatrimonio, escadaDeLiquidez, ganhoAcimaDoIndice, filtrarCarteira, irPorAliquota, linhaDoTempoVencimentos, reguaDasAliquotas, mesesComMovimento, noPeriodo, opcoesDePeriodo, porInvestimento, proximasQuedas,
   textoDoPeriodo, vencimentos,
 } from '../src/lib/patrimonio.js';
 
@@ -200,4 +200,33 @@ test('o ganho acima do índice: o rendeu menos o que o índice daria, só nos me
   // rendeu menos que o índice: negativo
   assert.equal(ganhoAcimaDoIndice([{ competencia: '2026-08', base: 1000000, rendeu: 8000 }], indice, '2026-11')[0].ganho, -2000);
   assert.ok(ganhoAcimaDoIndice(meses, null, '2026-11').every((x) => x.ganho === null));
+});
+
+test('a régua das alíquotas: os trechos de hoje em diante, o isento, o sem data, o vencimento e o reaplicado que recomeça', () => {
+  const pos = (extra) => ({ aliquota: 0.225, semData: false, iof: 0, partida: { data: '2026-10-01', desdeIR: '2026-10-01' }, ...extra });
+  const x = (id, inv, apExtra, posExtra) => ({ ap: { id, data: '2026-10-01', vencimento: null, ...apExtra }, inv: { id: inv, no_vencimento: 'conta', ...(apExtra?.inv ?? {}) }, pos: pos(posExtra) });
+  const hoje = '2026-12-05';
+  const { de, ate, linhas } = reguaDasAliquotas([
+    x('a', 'cdb'),                                                    // 22,5% até 30/03/27, 20% até 26/09/27, 17,5% depois
+    x('b', 'lci', {}, { aliquota: 0 }),                               // isento
+    x('c', 'cdb', {}, { semData: true }),                             // sem data: pelo maior
+    x('d', 'rdb', { vencimento: '2027-02-10' }),                      // vence e volta para a conta
+    { ...x('e', 'rdb', { vencimento: '2027-02-10' }), inv: { id: 'rdb', no_vencimento: 'reaplica' } }, // vence e reaplica
+    x('f', 'cdb', { data: '2026-11-20' }, { iof: 300, partida: { data: '2026-11-20', desdeIR: '2026-11-20' } }),
+  ], hoje);
+  assert.equal(de, hoje);
+  assert.equal(ate, '2027-12-05');
+  const [a, b, c, d, e, f] = linhas;
+  assert.deepEqual(a.segs.map((s) => [s.de, s.ate, s.aliquota]), [
+    [hoje, '2027-03-31', 0.225], ['2027-03-31', '2027-09-27', 0.2], ['2027-09-27', '2027-12-05', 0.175],
+  ]);
+  assert.deepEqual(b.segs, [{ de: hoje, ate: '2027-12-05', aliquota: 0 }]);
+  assert.deepEqual(c.segs, [{ de: hoje, ate: '2027-12-05', aliquota: 0.225 }]);
+  assert.deepEqual(d.segs.map((s) => [s.de, s.ate, s.aliquota]), [[hoje, '2027-02-10', 0.225]]);
+  assert.equal(d.venc, '2027-02-10');
+  assert.equal(d.reaplica, false);
+  // o reaplicado recomeça em 22,5% no vencimento
+  assert.equal(e.reaplica, true);
+  assert.deepEqual(e.segs.filter((s) => s.reaplicado).map((s) => [s.de, s.aliquota]), [['2027-02-10', 0.225], ['2027-08-10', 0.2]]);
+  assert.equal(f.iof, '2026-12-20');
 });

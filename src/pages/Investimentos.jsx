@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import CabecalhoPagina from '../components/CabecalhoPagina.jsx';
 import Tooltip from '../components/Tooltip.jsx';
 import MenuContexto from '../components/MenuContexto.jsx';
@@ -52,6 +53,17 @@ export default function Investimentos() {
   const [encerrados, setEncerrados] = useState(false);
   const [mais, setMais] = useState(null);
   const maisAberto = useRef(false);
+  // QUEM LEVA A UM INVESTIMENTO (o ↗ das linhas do Patrimônio, 05/12/2026) manda `?inv=` e, se for um aporte, `&aporte=`:
+  // a carteira abre a instituição e o investimento, rola até a linha e a acende. Lido uma vez e tirado do endereço.
+  const [params, setParams] = useSearchParams();
+  const [realce, setRealce] = useState(null);
+  useEffect(() => {
+    const inv = params.get('inv');
+    if (!inv) return;
+    setRealce({ inv, aporte: params.get('aporte'), n: Date.now() });
+    setAbaEstado('carteira');
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   if (d.carregando) return (<div><CabecalhoPagina titulo="Renda fixa" /><PageLoading /></div>);
   if (d.semMigration) {
@@ -192,7 +204,7 @@ export default function Investimentos() {
               Patrimônio, que é onde se analisa; aqui é a tabela de lançar (o Total dela fecha a conta) */}
           <div className="mt-4">
             {aba === 'carteira'
-              ? <TabelaCarteira carteira={carteira} hoje={d.hoje} movel={movel} acoes={acoes} mostrarEncerrados={encerrados} onEncerrados={() => setEncerrados((e) => !e)}
+              ? <TabelaCarteira carteira={carteira} hoje={d.hoje} movel={movel} acoes={acoes} realce={realce} mostrarEncerrados={encerrados} onEncerrados={() => setEncerrados((e) => !e)}
                 inicio={<AbasPilula abas={ABAS} valor={aba} onChange={setAba} variante="claro" altura={31} folga={3} lembrar="rf_aba" />} />
               : <ListaMovimentos carteira={carteira} cadastro={d.cadastro} movel={movel} acoes={acoes}
                 inicio={<AbasPilula abas={ABAS} valor={aba} onChange={setAba} variante="claro" altura={31} folga={3} lembrar="rf_aba" />} />}

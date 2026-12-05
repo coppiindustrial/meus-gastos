@@ -821,3 +821,7 @@ html[data-tema='escuro'] { --grade-sel: #5b8def; }
   background-color: transparent;
 }
 .quieto tr:not(:hover) .input:not(:focus):not([aria-expanded="true"]) > svg { opacity: 0; }
+
+/* A RÉGUA DAS ALÍQUOTAS (o ampliado do IR no Patrimônio): o trecho do dinheiro REAPLICADO no vencimento, hachurado por cima
+   da cor da alíquota (o IR recomeça em 22,5%). */
+.regua-reaplicado { background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.42) 0 3px, transparent 3px 7px); }

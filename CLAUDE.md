@@ -457,6 +457,21 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   a data em cima e o QUANDO embaixo ("o próximo · em 8 dias" só quando há mais de um vencimento; âmbar com o ponto até 45
   dias; "em N meses" depois; "· reaplica" no aporte que reaplica — a coluna tem 149px úteis), e "resgate diário" é texto
   quieto com o ícone (`ResgateDiario`).
+- O IR, OS VENCIMENTOS E CADA INVESTIMENTO NO PATRIMÔNIO (05/12/2026, a opção A do mockup "Patrimônio · IR, vencimentos e
+  cada investimento", a pedido: o "Ver os investimentos →" seco não era do app): no canto de cada bloco, O GRUPO DE ÍCONES DO
+  DRE (`CaixaIcones`/`BotaoIcone` em `BlocosPatrimonio.jsx`: ↗ abrir na Renda fixa · ⬇ CSV · ⤢ ampliar; ⇕ no Cada
+  investimento). As listas ROLAM DENTRO do bloco (a caixa abraça o conteúdo, sem `flex-1`), cabeçalho e Total presos; o
+  "Ver todos / Mostrar menos" saiu. No HOVER DA LINHA, o ↗ (`AcaoNaLinha`) abre o aporte ou o investimento na Renda fixa:
+  `/investimentos?inv=&aporte=` — a tela lê, vai à aba Carteira e tira do endereço; a `TabelaCarteira` recebe o `realce`,
+  abre a instituição e o investimento, rola até a linha e a acende por 3 s. VENCIMENTOS: a tabela (`TabelaVencimentos`)
+  com o "Quando" (ponto âmbar até 45 dias) e o Total ("N voltam · M reaplicam"); o ⤢ é o `AmpliadoVencimentos` (as abas,
+  a busca e o ano, só com mais de um). O IR: "Onde está, pela alíquota" em barras, e AS PRÓXIMAS QUEDAS com a data num
+  quadradinho, a alíquota de → para nas cores dela (ou "o IOF zera") e a pílula verde do imposto a menos; o ⤢ abre A RÉGUA
+  DAS ALÍQUOTAS (`AmpliadoRegua`: cada aporte de hoje a 12 meses, a cor é a alíquota se resgatasse naquele dia, o
+  reaplicado hachurado recomeçando em 22,5% — `.regua-reaplicado` —, a marca âmbar do fim do IOF; contas em
+  `reguaDasAliquotas`, lib/patrimonio.js, testada). CADA INVESTIMENTO é uma tabela AGRUPADA PELA INSTITUIÇÃO como a carteira
+  (a faixa com a barra da cor e os subtotais; recolhe animado, `patrimonio_inv_fechadas`; ordenar vale dentro de cada
+  instituição; mínimo 1120px, o nome com ~210px).
 - O EXTRATO do Nubank: RDB e "dinheiro guardado" voltam a ficar só como "Fora: investimento" (não viram aporte).
 
 ## Renda variável (13/11/2026, o mockup "Renda variável", tabela A)

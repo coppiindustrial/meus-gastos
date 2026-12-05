@@ -3,7 +3,7 @@
 // da tela, o período dos gráficos de meses, os VENCIMENTOS (os próximos, pela conta, e o HISTÓRICO, com o que aconteceu),
 // a linha do tempo deles, quando o dinheiro fica livre, o IR por alíquota e as próximas quedas, e cada investimento.
 // Valores em centavos; datas 'AAAA-MM-DD'; competência 'AAAA-MM'.
-import { aliquotaIOF, calendario, chaveDoTipo, diasEntre, fimDoIOF, impostos, maisDias, noVencimento, posicaoDoAporte, proximaQueda, sugerirVencimento } from './carteira.js';
+import { FAIXAS_IR, aliquotaIOF, calendario, chaveDoTipo, diasEntre, fimDoIOF, impostos, maisDias, noVencimento, posicaoDoAporte, proximaQueda, sugerirVencimento } from './carteira.js';
 import { addMeses, competenciaCurta } from './format.js';
 
 const compDe = (iso) => iso.slice(0, 7);
@@ -119,6 +119,43 @@ export function irPorAliquota(abertos) {
   });
   return [...m.values()].sort((a, b) => b.aliquota - a.aliquota);
 }
+// A RÉGUA DAS ALÍQUOTAS (05/12/2026, o ⤢ do "O IR e quando ele cai", a opção A do mockup "Patrimônio · IR, vencimentos e
+// cada investimento"): de HOJE a `dias` à frente, a alíquota do IR de cada aporte aberto, em trechos — a mesma régua do
+// `proximaQueda` (o dia depois do 180º, 360º e 720º desde o `desdeIR`). O ISENTO é um trecho só (0), o SEM DATA também (22,5%:
+// o app o conta pelo maior). O aporte com VENCIMENTO dentro da régua termina nele (`venc`); se o investimento REAPLICA, o
+// dinheiro segue num aporte novo e o IR RECOMEÇA em 22,5% (os trechos com `reaplicado`). `iof` = o dia em que o IOF zera,
+// quando ele ainda existe. Cada trecho é [de, ate) em datas 'AAAA-MM-DD'.
+export function reguaDasAliquotas(abertos, hoje, dias = 365) {
+  const fim = maisDias(hoje, dias);
+  const trechos = (base, de, ate, extra = {}) => {
+    const out = [];
+    let ini = base;
+    FAIXAS_IR.forEach((f) => {
+      const fimF = f.ate === Infinity ? null : maisDias(base, f.ate + 1);
+      const a = ini > de ? ini : de;
+      const b = fimF === null || fimF > ate ? ate : fimF;
+      if (a < b) out.push({ de: a, ate: b, aliquota: f.aliquota, ...extra });
+      if (fimF) ini = fimF;
+    });
+    return out;
+  };
+  const linhas = abertos.map((x) => {
+    const venc = x.ap.vencimento && x.ap.vencimento > hoje && x.ap.vencimento <= fim ? x.ap.vencimento : null;
+    const reaplica = !!venc && x.inv.no_vencimento === 'reaplica' && !x.ap.nao_reaplicar;
+    const ate = venc ?? fim;
+    const isento = !x.pos.aliquota;
+    const base = x.pos.partida?.desdeIR ?? x.pos.partida?.data ?? x.ap.data;
+    let segs;
+    if (isento) segs = [{ de: hoje, ate, aliquota: 0 }];
+    else if (x.pos.semData) segs = [{ de: hoje, ate, aliquota: FAIXAS_IR[0].aliquota }];
+    else segs = trechos(base, hoje, ate);
+    if (reaplica) segs.push(...(isento ? [{ de: venc, ate: fim, aliquota: 0, reaplicado: true }] : trechos(venc, venc, fim, { reaplicado: true })));
+    const zera = x.pos.iof > 0 && base ? fimDoIOF(base) : null;
+    return { item: x, segs, venc, reaplica, iof: zera && zera > hoje && zera <= ate ? zera : null };
+  });
+  return { de: hoje, ate: fim, linhas };
+}
+
 // AS PRÓXIMAS QUEDAS DO IMPOSTO: cada aporte que ainda vai para uma alíquota menor, na data em que cai, com quanto de
 // imposto isso tira sobre o que JÁ rendeu (a economia cresce até a data). O isento, o sem data e o que não rendeu ficam de
 // fora. O FIM DO IOF (09/11/2026, a pedido) também é uma queda (`tipo` 'iof': `de` = o IOF de hoje, `para` 0), a do 30º dia,
