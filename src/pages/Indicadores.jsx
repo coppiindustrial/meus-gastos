@@ -48,7 +48,7 @@ const horaDe = (seg) => new Date(seg * 1000).toLocaleTimeString('pt-BR', { hour:
 const diaDe = (seg) => new Date((seg - 3 * 3600) * 1000).toISOString().slice(0, 10);
 
 const CATALOGO = [
-  { id: 'ind_kpis', titulo: 'Os números de hoje', area: 'ind_numeros', x: 0, y: 0, w: 12, h: 4, alturaMedida: true, minPx: 300 },
+  { id: 'ind_kpis', titulo: 'Os números de hoje', area: 'ind_numeros', x: 0, y: 0, w: 12, h: 4, alturaMedida: true, minPx: 300, configurar: 'Escolher os números' },
   { id: 'ind_selic', titulo: 'Selic, IPCA e o juro real', area: 'ind_graficos', x: 0, y: 4, w: 8, h: 11, minH: 7, minPx: 420 },
   { id: 'ind_focus', titulo: 'O que o mercado espera', area: 'ind_graficos', x: 8, y: 4, w: 4, h: 11, minH: 6, minPx: 300 },
   { id: 'ind_moedas', titulo: 'Dólar e euro', area: 'ind_graficos', x: 0, y: 15, w: 6, h: 10, minH: 6, minPx: 360 },
@@ -449,7 +449,7 @@ export default function Indicadores() {
   );
   return (
     <>
-      <GridPersonalizavel escopo="indicadores_v1" titulo="Indicadores" acessorio={acessorio} acoesNoTrilho={acoes}
+      <GridPersonalizavel escopo="indicadores_v1" titulo="Indicadores" acessorio={acessorio} acoesNoTrilho={acoes} onConfigurar={(id) => { if (id === 'ind_kpis') setEditando(true); }}
         catalogo={CATALOGO} permitidos={CATALOGO} renderWidget={(id) => renderWidget(id)} pronto={!!dados} onAtualizar={recarregar} atualizando={carregando} />
       {ampliado && (
         <Modal open onClose={() => setAmpliado(null)} title={TITULOS[ampliado]} alturaCheia padding="p-0"

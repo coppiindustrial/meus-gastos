@@ -670,7 +670,9 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   próxima reunião): corta-se em hoje. As contas em `lib/indicadores.js` (testada). Os gráficos em
   `components/indicadores/GraficosIndicadores.jsx` (`GraficoLinhas`, `ColunasMes`: SVG na largura MEDIDA, o balão do app).
 - NO JEITO DO APP (05/12/2026, o mesmo mockup, a pedido: os gráficos "destoavam do resto do app"): a LEGENDA É CONTROLE em
-  todo bloco (`LegendaSeries` + `useDestaqueSeries`: o hover acende, o clique fixa; os gráficos recebem `opSerie`), o hover
+  todo bloco (`LegendaSeries` + `useDestaqueSeries`: o hover acende, o clique fixa; os gráficos recebem `opSerie`), A LINHA
+  SOB O CURSOR no `GraficoLinhas` (a Selic e o IPCA, o dólar e o euro; 05/12/2026, a pedido: a mais perto dele na vertical,
+  até 18px, engrossa e as outras, a área e a faixa da meta vão a 40%; longe de todas, nada esmaece), o hover
   das colunas deixa as outras a 40%, e no canto de cada bloco SÓ O ⤢ (solto, ao lado do seletor; o pop-up com o mesmo bloco; SEM CSV nos gráficos, a
   pedido; `CaixaIcones`/`BotaoIcone` exportados de `BlocosPatrimonio.jsx`). A SELIC com o período 2 · 5 · 10 anos
   (`indicadores_selic_periodo`; o SGS diário aceita até 10 anos) e a FAIXA DA META DE INFLAÇÃO em degraus por ano
@@ -682,7 +684,10 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   em gráfico (`ColunasCarteira`: a carteira violeta e o CDI cinza lado a lado, o IPCA do mês em linha, o % do CDI embaixo
   de cada mês) | tabela (`indicadores_carteira_vista`), e o subtítulo com os 12 meses (`carteiraNoPeriodo`).
 - OS NÚMEROS DE HOJE ESCOLHIDOS PELA PESSOA (05/12/2026, o mesmo mockup): o ✎ na pílula do 👁 ↻ Personalizar (`acoesNoTrilho`,
-  como o "O que acompanhar" da tela Ações — no canto do bloco cobriria o 1º cartão) abre o `ModalNumerosHoje`
+  como o "O que acompanhar" da tela Ações — no canto do bloco cobriria o 1º cartão) e o "✎ Escolher os números" embaixo do
+  cartão do bloco no PERSONALIZAR (05/12/2026, a pedido: lá ninguém achava; `configurar` no catálogo + `onConfigurar` do
+  `GridPersonalizavel`/`PersonalizarModal`, que fecha o modal e abre o do bloco; o modal também ganhou os nomes das áreas
+  `ind_*` e `ac_*`, que apareciam crus) abrem o `ModalNumerosHoje`
   (`components/indicadores/NumerosHoje.jsx`): o CATÁLOGO por grupo com busca — Juros (Selic, CDI, poupança, TR), Inflação
   (IPCA 12 meses e do mês, IGP-M e INPC de 12 meses), Moedas (dólar, euro, libra, franco suíço, dólar canadense, iene, peso
   argentino), Cripto (bitcoin, ethereum), Bolsa (Ibovespa, IFIX, S&P 500, Nasdaq) —, os escolhidos NA ORDEM (a alça ⠿) com a

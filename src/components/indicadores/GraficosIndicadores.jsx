@@ -12,6 +12,9 @@ import { pontoEm } from '../../lib/indicadores.js';
 // acende a série, clicar fixa), o hover das colunas deixa as outras a 40%, a faixa da META DE INFLAÇÃO (`faixa`), o número
 // em cada coluna e a linha da média (`ColunasMes`), e `ColunasCarteira` (a carteira e o CDI lado a lado, o IPCA em linha e o
 // % do CDI embaixo de cada mês).
+// A LINHA SOB O CURSOR (05/12/2026, a pedido: "quando passo o cursor sobre uma linha, a outra esmaece"): no `GraficoLinhas`,
+// a série mais perto do cursor (até `PERTO` px na vertical, na data sob ele) fica acesa e as outras, a área e a faixa da
+// meta vão a 40%, e a linha acesa engrossa. Longe de todas, nada esmaece (só a guia e o balão, como antes).
 
 const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const utc = (iso) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +(iso.slice(8, 10) || 15));
@@ -19,6 +22,7 @@ const dataBR = (iso) => (iso.length > 7 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)
 const mesCurto = (iso) => `${MES3[+iso.slice(5, 7) - 1]}/${iso.slice(2, 4)}`;
 const sempre = () => 1;
 const ESMAECE = 0.4; // o hover das colunas: as outras a 40%
+const PERTO = 18; // px: a distância vertical do cursor em que a linha conta como "sob ele"
 
 function useCaixa(altMin) {
   const ref = useRef(null);
@@ -79,19 +83,31 @@ export function GraficoLinhas({ series, formatar, formatarEixo = formatar, area 
   pontas.forEach((p, i) => { p.y = Y(p.v) + 4; if (i && p.y - pontas[i - 1].y < 15) p.y = pontas[i - 1].y + 15; });
   // o hover: a data sob o cursor e o valor de cada série nela
   const ativo = balao.ativo?.data;
+  const perto = balao.ativo?.perto ?? null;
   const mover = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     const fr = Math.max(0, Math.min(1, (e.clientX - r.left - E) / (w - E - D)));
     const alvo = new Date(x0 + fr * (x1 - x0)).toISOString().slice(0, 10);
     const d = datas.filter((x) => x <= alvo).pop() ?? datas[0];
-    balao.aoMover({ data: d })(e);
+    // a linha sob o cursor: a de valor mais perto dele na vertical (só as que a legenda não apagou)
+    const my = e.clientY - r.top;
+    let maisPerto = null; let dist = PERTO;
+    vivas.forEach((s) => {
+      if (opSerie(s.key) < 1) return;
+      const p = pontoEm(s.pontos, d);
+      const dd = p ? Math.abs(Y(p[1]) - my) : Infinity;
+      if (dd <= dist) { dist = dd; maisPerto = s.key; }
+    });
+    balao.aoMover({ data: d, perto: maisPerto })(e);
   };
+  // a opacidade de cada série: a da legenda e, com uma linha sob o cursor, as outras a 40%
+  const op = (key) => opSerie(key) * (perto && perto !== key ? ESMAECE : 1);
   let poligono = null;
   if (area) {
     const [a, b] = area.map((k) => vivas.find((s) => s.key === k));
     if (a && b) {
       const volta = [...b.pontos].reverse().map((p) => `L${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(' ');
-      poligono = { d: `${caminho(a)} L${X(b.pontos[b.pontos.length - 1][0]).toFixed(1)} ${Y(b.pontos[b.pontos.length - 1][1]).toFixed(1)} ${volta} Z`, cor: a.cor, op: Math.min(opSerie(a.key), opSerie(b.key), opSerie('area')) };
+      poligono = { d: `${caminho(a)} L${X(b.pontos[b.pontos.length - 1][0]).toFixed(1)} ${Y(b.pontos[b.pontos.length - 1][1]).toFixed(1)} ${volta} Z`, cor: a.cor, op: Math.min(opSerie(a.key), opSerie(b.key), opSerie('area')) * (perto ? ESMAECE : 1) };
     }
   }
   const fim = X(datas[datas.length - 1]);
@@ -107,7 +123,7 @@ export function GraficoLinhas({ series, formatar, formatarEixo = formatar, area 
           </g>
         ))}
         {fx.length > 0 && (
-          <g style={{ opacity: opSerie(faixa.key), transition: 'opacity .15s' }}>
+          <g style={{ opacity: opSerie(faixa.key) * (perto ? ESMAECE : 1), transition: 'opacity .15s' }}>
             {fx.map((p, i) => {
               const xa = X(p[0]); const xb = i < fx.length - 1 ? X(fx[i + 1][0]) : fim;
               return xb > xa && (
@@ -120,17 +136,17 @@ export function GraficoLinhas({ series, formatar, formatarEixo = formatar, area 
           </g>
         )}
         {poligono && <path d={poligono.d} style={{ fill: poligono.cor, fillOpacity: 0.08 * poligono.op, transition: 'fill-opacity .15s' }} />}
-        {vivas.map((s) => <path key={s.key} d={caminho(s)} fill="none" strokeWidth="2.2" strokeLinejoin="round" strokeDasharray={s.tracejado ? '5 4' : undefined} style={{ stroke: s.cor, opacity: opSerie(s.key), transition: 'opacity .15s' }} />)}
+        {vivas.map((s) => <path key={s.key} d={caminho(s)} fill="none" strokeWidth={perto === s.key ? 2.8 : 2.2} strokeLinejoin="round" strokeDasharray={s.tracejado ? '5 4' : undefined} style={{ stroke: s.cor, opacity: op(s.key), transition: 'opacity .15s, stroke-width .15s' }} />)}
         {marcas.map((m, i) => (marcas.length - 1 - i) % cada === 0 && (
           <text key={m} x={Math.max(E + 14, Math.min(w - D - 14, X(m)))} y={h - 7} textAnchor="middle" className="fill-current text-[11px] text-gray-400">{soAnos ? m.slice(0, 4) : mesCurto(m)}</text>
         ))}
         {pontas.map((p) => (
-          <text key={p.s.key} x={w - D + 8} y={p.y} className="text-[11.5px] font-semibold tabular-nums" style={{ fill: p.s.cor, opacity: opSerie(p.s.key) }}>{formatar(p.v)}</text>
+          <text key={p.s.key} x={w - D + 8} y={p.y} className="text-[11.5px] font-semibold tabular-nums" style={{ fill: p.s.cor, opacity: op(p.s.key), transition: 'opacity .15s' }}>{formatar(p.v)}</text>
         ))}
         {ativo && (
           <g>
             <line x1={X(ativo)} x2={X(ativo)} y1={T} y2={h - B} className="stroke-current text-gray-400" strokeDasharray="3 3" />
-            {vivas.map((s) => { const p = pontoEm(s.pontos, ativo); return p && opSerie(s.key) === 1 && <circle key={s.key} cx={X(ativo)} cy={Y(p[1])} r="3.5" className="fill-current text-white" strokeWidth="2" style={{ stroke: s.cor }} />; })}
+            {vivas.map((s) => { const p = pontoEm(s.pontos, ativo); return p && opSerie(s.key) === 1 && <circle key={s.key} cx={X(ativo)} cy={Y(p[1])} r={perto === s.key ? 4.5 : 3.5} className="fill-current text-white" strokeWidth="2" style={{ stroke: s.cor, opacity: op(s.key) }} />; })}
           </g>
         )}
       </svg>

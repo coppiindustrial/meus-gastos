@@ -9,7 +9,7 @@ import { PageLoading } from '../Spinner.jsx';
 import Checkbox from '../Checkbox.jsx';
 import Tooltip from '../Tooltip.jsx';
 import MiniaturaWidget from './MiniaturaWidget.jsx';
-import { IconAtualizar, IconOlho } from '../icons.jsx';
+import { IconAtualizar, IconLapis, IconOlho } from '../icons.jsx';
 import { animarIcone } from '../../lib/ocultarValores.js';
 import { useConfirmacao } from '../../context/ConfirmContext.jsx';
 
@@ -445,6 +445,13 @@ const AREA_LABEL = {
   pt_numeros: 'Números',
   pt_graficos: 'Gráficos',
   pt_listas: 'Listas',
+  // os Indicadores e as Ações (05/12/2026: o modal mostrava "IND_NUMEROS" cru)
+  ind_numeros: 'Números',
+  ind_graficos: 'Gráficos',
+  ind_tabelas: 'Tabelas',
+  ac_numeros: 'Números',
+  ac_graficos: 'Gráficos',
+  ac_listas: 'Listas',
 };
 
 // Modal "Widgets": liga/desliga numa GRADE de cards com miniatura — só o título não dizia o que é
@@ -454,9 +461,12 @@ const AREA_LABEL = {
 // e escrever um segundo quadro seria duplicar as miniaturas e o agrupamento por área. O que muda
 // entre os dois é só a PALAVRA: no grid os blocos se posicionam depois, no relatório eles saem na
 // ordem do catálogo. Daí `titulo` e `ajuda` serem props, com o default preservando o dashboard.
+// `onConfigurar(id)` (05/12/2026, Meus Gastos: "não fez a personalização do widget dos números de hoje?" — o ✎ dele morava só
+// na pílula do cabeçalho): o bloco do catálogo com `configurar` (o texto do link) ganha embaixo do cartão o "✎ <texto>",
+// que fecha este modal e abre a personalização do bloco.
 export function PersonalizarModal({
   open, onClose, permitidos, ativos, onSalvar,
-  titulo = 'Widgets do dashboard', ajuda,
+  titulo = 'Widgets do dashboard', ajuda, onConfigurar,
 }) {
   const [lista, setLista] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -506,7 +516,7 @@ export function PersonalizarModal({
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {widgets.map((w) => {
                   const on = lista.includes(w.id);
-                  return (
+                  const cartao = (
                     <button key={w.id} type="button" onClick={() => toggle(w.id)} aria-pressed={on}
                       className={`relative text-left rounded-[9px] border-[1.5px] p-2.5 transition
                         hover:border-gray-400 hover:shadow-sm ${
@@ -517,6 +527,16 @@ export function PersonalizarModal({
                       </span>
                       <div className="mt-2 text-[12px] leading-snug text-gray-800">{w.titulo}</div>
                     </button>
+                  );
+                  if (!(w.configurar && onConfigurar)) return cartao;
+                  return (
+                    <div key={w.id} className="flex flex-col gap-1">
+                      {cartao}
+                      <button type="button" onClick={() => { onClose(); onConfigurar(w.id); }}
+                        className="inline-flex items-center gap-1.5 self-start rounded-[6px] px-1.5 py-1 text-[12px] font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900">
+                        <IconLapis className="h-[13px] w-[13px]" />{w.configurar}
+                      </button>
+                    </div>
                   );
                 })}
               </div>
@@ -631,7 +651,7 @@ export function TrilhoAcoes({ onPersonalizar, onAtualizar, atualizando = false, 
 //   pronto       — enquanto false, o grid não desenha item nenhum (esperando os dados chegarem).
 //   abaixo       — nó renderizado entre a faixa do título e o grid (a faixa de filtros global).
 export default function GridPersonalizavel({
-  escopo = 'principal', titulo, acessorio, catalogo, permitidos, renderWidget, acoes, acoesNoTrilho = null,
+  escopo = 'principal', titulo, acessorio, catalogo, permitidos, renderWidget, acoes, acoesNoTrilho = null, onConfigurar,
   ajustarItem, ocultar, pronto = true, abaixo = null, onAtualizar, atualizando = false, oculto = false, onOcultar,
 }) {
   const confirmar = useConfirmacao();
@@ -1257,7 +1277,7 @@ export default function GridPersonalizavel({
         )}
       </div>
       <PersonalizarModal open={personalizar} onClose={() => setPersonalizar(false)}
-        permitidos={permitidos} ativos={ativos}
+        permitidos={permitidos} ativos={ativos} onConfigurar={onConfigurar}
         onSalvar={(lista) => salvarConfig(lista)} />
     </div>
   );
