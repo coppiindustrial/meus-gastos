@@ -689,9 +689,9 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   número ocupa 1 a 3 vagas e 1 ou 2 linhas e tem o SEU desenho — CURVA (o `CartaoKpi compacto` com `esticar`: ocupa a vaga e
   a curva cresce com a altura), COMPACTO (o número e a variação) ou NÚMERO (só ele, grande). A posição é `posicionar` (lib,
   testada): o jeito do CSS grid SEM `dense` — cada um no 1º lugar depois do anterior, o buraco que ficou para trás não se
-  preenche, então a ordem da tela é a da lista. AS PORTAS: o "✎ Personalizar os números" no HOVER do bloco (no canto de cima,
-  fora dos cartões), o "+ Acrescentar" no hover quando há um buraco na última linha (abre já com a gaveta), o ✎ na pílula do
-  👁 ↻ Personalizar (`acoesNoTrilho`) e o "✎ Personalizar os números" embaixo do cartão do bloco no PERSONALIZAR
+  preenche, então a ordem da tela é a da lista. AS PORTAS: o ✎ na pílula do 👁 ↻ Personalizar (`acoesNoTrilho`) e o
+  "✎ Personalizar os números" embaixo do cartão do bloco no PERSONALIZAR — NADA NO HOVER DO BLOCO (05/12/2026, a pedido: o
+  ✎ e o "+" que apareciam ao passar o cursor "ficavam ali sempre incomodando")
   (`configurar` no catálogo + `onConfigurar` do `GridPersonalizavel`/`PersonalizarModal`; o modal também ganhou os nomes
   das áreas `ind_*` e `ac_*`). EDITANDO (`NumerosHoje` com `edicao`, um rascunho na página até "Concluir", que guarda, ou
   "Cancelar"; "Voltar ao padrão" = os cinco de antes com a Selic em 2 vagas): a barra "Editando os números de hoje", a grade
