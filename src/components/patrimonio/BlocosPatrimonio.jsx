@@ -117,10 +117,10 @@ export function AgoraPatrimonio({ historico, proximos, quedas, onHistorico, onPr
 // só, o nome no tooltip — ↗ abrir na Renda fixa · ⬇ CSV · ⤢ o ampliado · ⇕ abrir ou recolher —, como o Grupo × mês. A lista
 // rola por dentro com o cabeçalho e o TOTAL presos, e a ação da linha (o ↗ do aporte) aparece no hover.
 const BTN = 'flex h-7 w-[30px] items-center justify-center text-gray-600 transition-colors hover:bg-gray-50 active:bg-gray-200';
-const CaixaIcones = ({ children }) => (
+export const CaixaIcones = ({ children }) => (
   <span className="inline-flex shrink-0 overflow-hidden rounded-md border border-gray-300 bg-white [&>*+*]:border-l [&>*+*]:border-gray-200">{children}</span>
 );
-const BotaoIcone = ({ rotulo, onClick, children }) => (
+export const BotaoIcone = ({ rotulo, onClick, children }) => (
   <Tooltip label={rotulo}>
     <button type="button" aria-label={rotulo} onClick={onClick} className={BTN}>{children}</button>
   </Tooltip>
@@ -130,7 +130,7 @@ const IcoBaixar = () => (
     <path d="M12 4v10M7.5 9.5 12 14l4.5-4.5" /><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
   </svg>
 );
-const IcoAmpliar = () => (
+export const IcoAmpliar = () => (
   <svg viewBox="0 0 24 24" className="h-[14px] w-[14px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
     <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
   </svg>

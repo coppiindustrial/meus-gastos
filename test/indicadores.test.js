@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { carteiraContraIndices, comAgora, degraus, lerCotacaoAgora, focusPorAno, juroReal, porMes, pontoEm, ultimo, variacaoEm, variacaoNoDia } from '../src/lib/indicadores.js';
+import {
+  carteiraContraIndices, carteiraNoPeriodo, comAgora, degraus, faixaDaMeta, focusComHistorico, ipcaDoAno, lerCotacaoAgora, lerCotacoes,
+  lerHistoricoMoeda, focusPorAno, juroReal, metaDeInflacao, porMes, pontoEm, ultimo, variacaoEm, variacaoNoDia,
+} from '../src/lib/indicadores.js';
 
 // Dados FICTÍCIOS.
 const selic = [['2026-06-17', 14.25], ['2026-06-18', 14.0], ['2026-06-19', 14.0], ['2026-08-06', 13.75], ['2026-08-07', 13.75]];
@@ -60,4 +63,64 @@ test('a cotação ao vivo: a resposta da AwesomeAPI e o ponto de agora na série
   // depois das 13h a PTAX de hoje já saiu: o ao vivo fica no lugar dela
   assert.deepEqual(comAgora([...ptax, ['2026-11-10', 5.57]], a.usd), [...ptax, ['2026-11-10', 5.5904]]);
   assert.equal(comAgora(ptax, null), ptax);
+});
+
+test('as cotações por par e o histórico de uma moeda', () => {
+  const json = {
+    GBPBRL: { code: 'GBP', codein: 'BRL', bid: '7.1', pctChange: '-0.5', create_date: '2026-12-04 17:00:00' },
+    ARSBRL: { code: 'ARS', codein: 'BRL', bid: 'x', pctChange: '0', create_date: '2026-12-04 17:00:00' },
+  };
+  const c = lerCotacoes(json);
+  assert.deepEqual(Object.keys(c), ['GBP-BRL']);
+  assert.equal(c['GBP-BRL'].valor, 7.1);
+  assert.ok(Math.abs(c['GBP-BRL'].varDia + 0.005) < 1e-12);
+  assert.deepEqual(lerCotacoes(null), {});
+  // do mais novo ao mais antigo; o dia é o de Brasília (00:30 UTC do dia 4 = 21:30 do dia 3)
+  const h = lerHistoricoMoeda([
+    { timestamp: String(Date.UTC(2026, 11, 4, 0, 30) / 1000), bid: '7.2' },
+    { timestamp: String(Date.UTC(2026, 11, 2, 15) / 1000), bid: '7.0' },
+  ]);
+  assert.deepEqual(h, [['2026-12-02', 7], ['2026-12-03', 7.2]]);
+});
+
+test('a meta de inflação de cada ano e a faixa entre duas datas', () => {
+  assert.deepEqual(metaDeInflacao(2016), { centro: 4.5, tol: 2 });
+  assert.deepEqual(metaDeInflacao(2019), { centro: 4.25, tol: 1.5 });
+  assert.deepEqual(metaDeInflacao(2030), { centro: 3, tol: 1.5 });
+  assert.equal(metaDeInflacao(2000), null);
+  assert.deepEqual(faixaDaMeta('2022-06-10', '2024-03-01'), [
+    ['2022-06-10', 2, 5, 3.5], ['2023-01-01', 1.75, 4.75, 3.25], ['2024-01-01', 1.5, 4.5, 3], ['2024-03-01', 1.5, 4.5, 3],
+  ]);
+});
+
+test('o IPCA de um ano e a carteira em 12 meses', () => {
+  const ipca = [['2025-12-01', 0.5], ['2026-01-01', 1], ['2026-02-01', 1]];
+  const a = ipcaDoAno(ipca, 2026);
+  assert.ok(Math.abs(a.acumulado - 0.0201) < 1e-12);
+  assert.equal(a.media, 1);
+  assert.equal(a.meses, 2);
+  assert.equal(ipcaDoAno(ipca, 2020), null);
+  const linhas = [
+    { competencia: '2026-09', carteira: 0.011, cdi: 0.01, ipca: 0.005 },
+    { competencia: '2026-10', carteira: 0.011, cdi: 0.01, ipca: 0.005 },
+  ];
+  const p = carteiraNoPeriodo(linhas);
+  assert.equal(p.meses, 2);
+  assert.ok(Math.abs(p.doCdi - (1.011 ** 2 - 1) / (1.01 ** 2 - 1)) < 1e-12);
+  assert.ok(Math.abs(p.real - (1.011 ** 2 / 1.005 ** 2 - 1)) < 1e-12);
+  assert.equal(carteiraNoPeriodo([]), null);
+});
+
+test('a Focus de hoje, a de 4 semanas e a de 12 semanas antes', () => {
+  const l = (Data, DataReferencia, Mediana) => ({ Indicador: 'IPCA', Data, DataReferencia, Mediana });
+  const linhas = [
+    l('2026-11-28', '2026', 4.4), l('2026-11-28', '2027', 4.0),
+    l('2026-10-31', '2026', 4.5), l('2026-10-30', '2026', 4.55), // 28 dias antes de 28/11 = 31/10
+    l('2026-09-04', '2026', 4.8), // 84 dias antes = 05/09: o de 04/09
+  ];
+  const f = focusComHistorico(linhas, [2026, 2027]);
+  assert.deepEqual(f.IPCA.valores, [4.4, 4.0]);
+  assert.deepEqual(f.IPCA.antes4, { data: '2026-10-31', valores: [4.5, null] });
+  assert.deepEqual(f.IPCA.antes12, { data: '2026-09-04', valores: [4.8, null] });
+  assert.equal(focusComHistorico([l('2026-11-28', '2026', 4.4)], [2026]).IPCA.antes4, null);
 });

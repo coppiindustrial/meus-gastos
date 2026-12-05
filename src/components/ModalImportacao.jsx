@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Modal from './Modal.jsx';
 import AbasPilula from './AbasPilula.jsx';
 import { Etiqueta } from './Comuns.jsx';
+import { IconLixeira } from './icons.jsx';
 import { lancamentosDaImportacao } from '../api/importacoes.js';
 import { formatBRL } from '../lib/dinheiro.js';
 import { formatDate, formatDateTime, nomeCompetencia } from '../lib/format.js';
@@ -108,10 +109,15 @@ export default function ModalImportacao({ imp, oque, onFechar, onExcluir, onAbri
           </>
         )}
         <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
-          {onExcluir && <button type="button" className="text-[13px] font-medium text-hx-c0393d hover:underline" onClick={onExcluir}>Excluir {fatura ? 'a fatura' : 'o extrato'}</button>}
+          {onExcluir && <button type="button" className="btn-excluir" onClick={onExcluir}><IconLixeira className="h-[14px] w-[14px]" />Excluir {fatura ? 'a fatura' : 'o extrato'}</button>}
           <span className="flex-1" />
           {semCat > 0 && <button type="button" className="btn-secondary" onClick={onPendencias}>Revisar pendências ({semCat})</button>}
-          {mes && <button type="button" className="btn-primary" onClick={() => onAbrirMes(mes)}>Abrir {nomeCompetencia(mes).replace(/ de \d+$/, '').toLowerCase()} nos Lançamentos</button>}
+          {mes && (
+            <button type="button" className="btn-primary btn-anel" onClick={() => onAbrirMes(mes)}>
+              Abrir {nomeCompetencia(mes).replace(/ de \d+$/, '').toLowerCase()} nos Lançamentos
+              <svg viewBox="0 0 24 24" className="h-[14px] w-[14px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+            </button>
+          )}
         </div>
       </div>
     </Modal>

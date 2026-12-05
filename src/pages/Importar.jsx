@@ -336,20 +336,21 @@ export default function Importar() {
 
   // O "VER" EM TODA LINHA (06/11/2026, o mockup "Indicadores e importações", opção A): a fatura e o extrato abrem o pop-up
   // da importação (`ModalImportacao`), a planilha o dela; o "Excluir" continua ao lado.
+  // O VER E O EXCLUIR DO MESMO TAMANHO (05/12/2026, a pedido): a mesma caixa, a mesma borda e o texto no centro
+  const BTN_LINHA = 'inline-flex h-[28px] w-[70px] items-center justify-center gap-1 rounded-[5px] border border-gray-300 bg-white text-[12px] font-medium text-gray-700 transition-colors hover:bg-gray-50 active:bg-gray-100 disabled:opacity-50';
   const ver = (i) => (
-    <button type="button" onClick={() => (i.tipo === 'planilha' ? setPlanilha(i) : setVendo(i))}
-      className="inline-flex items-center gap-1 rounded-[5px] border border-gray-200 bg-white px-2.5 py-1 text-[12px] font-medium text-gray-700 transition-colors hover:bg-gray-50">
+    <button type="button" onClick={() => (i.tipo === 'planilha' ? setPlanilha(i) : setVendo(i))} className={BTN_LINHA}>
       Ver <IconSeta className="-rotate-90" />
     </button>
   );
   const acaoHistorico = (i) => {
     if (i.tipo === 'fatura') {
       return i.fatura_id
-        ? <span className="inline-flex gap-1.5">{ver(i)}<button type="button" className="btn-secondary !px-2.5 !py-1 !text-[12px]" disabled={desfazendo === i.id} onClick={() => desfazer(i)} title="Apaga a fatura e os lançamentos dela">Excluir</button></span>
+        ? <span className="inline-flex gap-1.5">{ver(i)}<button type="button" className={BTN_LINHA} disabled={desfazendo === i.id} onClick={() => desfazer(i)} title="Apaga a fatura e os lançamentos dela">Excluir</button></span>
         : <span className="text-[11.5px] text-gray-400" title="A fatura foi substituída por outra importação ou excluída">substituída ou excluída</span>;
     }
     if (i.tipo === 'extrato') {
-      return <span className="inline-flex gap-1.5">{ver(i)}<button type="button" className="btn-secondary !px-2.5 !py-1 !text-[12px]" disabled={desfazendo === i.id} onClick={() => desfazer(i)} title="Apaga os lançamentos que este extrato criou (para importar de novo)">Excluir</button></span>;
+      return <span className="inline-flex gap-1.5">{ver(i)}<button type="button" className={BTN_LINHA} disabled={desfazendo === i.id} onClick={() => desfazer(i)} title="Apaga os lançamentos que este extrato criou (para importar de novo)">Excluir</button></span>;
     }
     return ver(i);
   };

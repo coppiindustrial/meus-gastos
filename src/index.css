@@ -112,6 +112,17 @@
   .btn-danger {
     @apply btn bg-red-600 text-white hover:bg-red-700 active:bg-red-800 focus:ring-red-500;
   }
+  /* O EXCLUIR NUM PÉ DE POP-UP (05/12/2026, a opção A do mockup "… o rodapé do extrato"): o secundário com o texto
+     vermelho e a lixeira; no hover, o fundo e a borda vermelhos. O mesmo no "Excluir o resgate" da Renda fixa. */
+  .btn-excluir {
+    @apply btn bg-white text-red-700 border-gray-300 hover:bg-red-50 hover:border-red-300 active:bg-red-100 focus:ring-red-400;
+  }
+  /* O BOTÃO QUE LEVA A OUTRA TELA (05/12/2026, o mesmo mockup): o anel do ↓ do Importar no hover e a seta ↗ que anda. */
+  .btn-anel svg { transition: transform .18s; }
+  .btn-anel:hover { box-shadow: 0 0 0 3px rgba(31, 41, 55, .18); }
+  .btn-anel:hover svg { transform: translate(2px, -2px); }
+  .btn-anel:active { box-shadow: none; }
+  html[data-tema='escuro'] .btn-anel:hover { background-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .2); }
   /* NO ESCURO O BOTÃO PRINCIPAL SE INVERTE (o mockup aprovado): claro com texto escuro. Pela paleta
      ele ficaria um grafite um pouco mais claro que o fundo, e a ação principal da tela sumiria entre
      os botões secundários. O :hover e o :active vêm juntos porque este seletor vence os da classe.

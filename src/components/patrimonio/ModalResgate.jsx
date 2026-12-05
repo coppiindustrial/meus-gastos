@@ -132,7 +132,7 @@ export default function ModalResgate({ item, cal, hoje, editando = null, onFecha
           </div>
         )}
         <div className="flex items-center gap-2">
-          {editando && <button type="button" className="btn-secondary !text-red-700" onClick={excluir}>Excluir o resgate</button>}
+          {editando && <button type="button" className="btn-excluir" onClick={excluir}>Excluir o resgate</button>}
           <span className="flex-1" />
           <button type="button" className="btn-secondary" onClick={onFechar}>Cancelar</button>
           <button type="submit" className="btn-primary" disabled={salvando || (tentou && !!erro)}>{salvando ? 'Salvando…' : editando ? 'Salvar' : 'Resgatar'}</button>

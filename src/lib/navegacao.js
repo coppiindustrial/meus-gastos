@@ -1,6 +1,6 @@
 // O CATÁLOGO DAS TELAS: a barra lateral (e o menu do celular) leem daqui. Tela nova entra aqui e no
 // `App.jsx`. `fase` marca as telas que ainda não existem (ver PLANO.md): aparecem esmaecidas.
-import { SbChart, SbCompass, SbDashboard, SbFinanceiro, SbImportar } from '../components/sidebarIcons.jsx';
+import { SbChart, SbCoins, SbCompass, SbDashboard, SbFinanceiro, SbImportar } from '../components/sidebarIcons.jsx';
 
 export const DASHBOARD = { to: '/', label: 'Visão geral', icon: SbDashboard, end: true };
 // IMPORTAR (28/10/2026): o lugar único de tudo o que se importa — as faturas, o extrato e o histórico da
@@ -34,24 +34,29 @@ export const GRUPOS = [
       { to: IMPORTAR.to, label: IMPORTAR.label, contador: IMPORTAR.contador, dica: IMPORTAR.dica },
     ],
   },
-  // O PATRIMÔNIO NO FIM (02/11/2026, a pedido): depois dos cadastros, o último item da barra.
+  // O MENU PELO ASSUNTO (05/12/2026, a opção A do mockup "Menu, Indicadores, números de hoje e o rodapé do extrato", a
+  // pedido: "Análises" misturava o painel do seu patrimônio, as carteiras onde se lança e os painéis do mercado). Cada grupo
+  // responde a uma pergunta: o que gastei (Movimentação), quanto tenho (Investimentos), como está o mercado (Mercado).
   {
-    label: 'Análises',
-    icon: SbChart,
+    label: 'Investimentos',
+    icon: SbCoins,
     items: [
-      // O PAINEL e a TABELA separados (06/11/2026, como a Visão geral e os Lançamentos). Sem número nos Investimentos desde
-      // a carteira do zero (07/11/2026): não há mais valor a atualizar, o valor de hoje é a conta de cada aporte.
-      // A ORDEM (09/11/2026, a pedido): os dois painéis primeiro (Patrimônio e Indicadores), a tabela da carteira por último.
+      // o PAINEL em cima e as duas carteiras embaixo, como a Visão geral e os Lançamentos (o ↗ dos blocos do Patrimônio leva
+      // à Renda fixa, logo abaixo). Renda fixa = o "Investimentos" de antes (13/11/2026), o endereço /investimentos o mesmo.
       { to: '/patrimonio', label: 'Patrimônio' },
-      // o do MERCADO (06/11/2026, o mockup "Indicadores e importações", opção A): Selic, CDI, IPCA, dólar, euro e a Focus
-      { to: '/indicadores', label: 'Indicadores' },
-      // O MERCADO DAS SUAS AÇÕES (25/11/2026, o mockup "Acompanhamento das ações"; o nome e o lugar, logo abaixo dos
-      // Indicadores, a pedido): o mapa de calor, as cotações ao vivo e o comparativo, a cada minuto no pregão
-      { to: '/mercado', label: 'Mercado' },
-      // RENDA FIXA E RENDA VARIÁVEL (13/11/2026, a pedido): o item de antes, "Investimentos", virou "Renda fixa" (a tela e o
-      // endereço /investimentos são os mesmos) e a renda variável entrou logo depois.
       { to: '/investimentos', label: 'Renda fixa' },
       { to: '/renda-variavel', label: 'Renda variável' },
+    ],
+  },
+  {
+    label: 'Mercado',
+    icon: SbChart,
+    items: [
+      // Selic, CDI, IPCA, as moedas e a Focus (06/11/2026, o mockup "Indicadores e importações", opção A)
+      { to: '/indicadores', label: 'Indicadores' },
+      // O ACOMPANHAMENTO DAS AÇÕES (25/11/2026): era o item "Mercado"; com o grupo chamado Mercado, virou "Ações" (o endereço
+      // /mercado continua)
+      { to: '/mercado', label: 'Ações' },
     ],
   },
 ];

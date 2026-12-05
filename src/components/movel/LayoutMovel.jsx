@@ -40,7 +40,7 @@ export const SECOES_MOVEL = [
   { to: '/investimentos', label: 'Renda fixa' },
   { to: '/renda-variavel', label: 'Renda variável' },
   { to: '/indicadores', label: 'Indicadores' },
-  { to: '/mercado', label: 'Mercado' },
+  { to: '/mercado', label: 'Ações' },
 ];
 const Icone = ({ para }) => (
   <svg viewBox="0 0 24 24" className="h-[20px] w-[20px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONES[para]}</svg>

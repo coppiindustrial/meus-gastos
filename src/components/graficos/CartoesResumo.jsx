@@ -37,6 +37,9 @@ export const ICONES = {
   inflacao: <path d="M4 18l6-6 4 4 6-8M15 8h5v5" />,
   dolar: <path d="M12 3v18M16 7.5C15.3 6 13.8 5 12 5c-2.4 0-4 1.3-4 3.2s1.8 2.7 4 3.3 4 1.4 4 3.4-1.6 3.1-4 3.1c-1.9 0-3.5-1-4.2-2.5" />,
   euro: <path d="M17.5 6.5A6.5 6.5 0 1 0 17.5 17.5M4.5 10h9M4.5 14h9" />,
+  // as outras moedas e a cripto (05/12/2026, os números de hoje): duas moedas; o B do bitcoin
+  moeda: <><circle cx="9" cy="12" r="6" /><path d="M15 6.4a6 6 0 0 1 0 11.2" /></>,
+  cripto: <path d="M8 5v14M8 5h5.5a3 3 0 0 1 0 6H8m0 0h6.5a3.5 3.5 0 0 1 0 7H8M10 3v2M10 19v2M13 3v2M13 19v2" />,
   // o do Mercado (25/11/2026): os seus, na média (o mapa de calor)
   mapa: <><rect x="3" y="3" width="10" height="10" rx="1.5" /><rect x="15" y="3" width="6" height="6" rx="1.5" /><rect x="15" y="11" width="6" height="10" rx="1.5" /><rect x="3" y="15" width="10" height="6" rx="1.5" /></>,
 };
@@ -60,7 +63,7 @@ export const variacaoSaldo = (atual, antes) => (antes ? Math.round(((atual - ant
 export function CartaoKpi({
   icone, cor, rotulo, valor, valorCurto, corValor = 'text-gray-900', variacao: v, sobeBom = true, tituloVariacao,
   sub, serie = [], formatar = formatBRL, onClicar, onMes, ativo = false, compacto = false, titulo, nota, itensBalao,
-  tituloBalao, base = null, rodape = null,
+  tituloBalao, base = null, rodape = null, sufixoVariacao = '%',
 }) {
   const [hover, setHover] = useState(null); // { i, pos }
   const vals = serie.map((m) => m.valor);
@@ -108,7 +111,7 @@ export function CartaoKpi({
           </span>
           <span className={`truncate font-semibold ${compacto ? 'text-[11.5px] text-gray-600' : 'text-[10.5px] uppercase tracking-wide text-gray-500 sm:text-[12px] sm:normal-case sm:tracking-normal sm:text-gray-600'}`}>{rotulo}</span>
           <span className="flex-1" />
-          <span className="hidden sm:inline-flex"><Variacao v={v} sobeBom={sobeBom} titulo={tituloVariacao} /></span>
+          <span className="hidden sm:inline-flex"><Variacao v={v} sobeBom={sobeBom} titulo={tituloVariacao} sufixo={sufixoVariacao} /></span>
         </div>
         <div className={`whitespace-nowrap font-semibold tabular-nums tracking-[-0.02em] ${corValor}`}>
           <span className="text-[15px] sm:hidden">{valorCurto ?? valor}</span>

@@ -203,7 +203,7 @@ export default function ModalResgateInvestimento({ x, itens, cal, hoje, editando
           </p>
         )}
         <div className="flex items-center gap-2">
-          {editando && <button type="button" className="btn-secondary !text-red-700" onClick={excluir}>Excluir o resgate</button>}
+          {editando && <button type="button" className="btn-excluir" onClick={excluir}>Excluir o resgate</button>}
           <span className="flex-1 text-[11.5px] text-gray-400">o IR e o IOF saem do que fica no investimento · o valor aceita conta (10000+5000)</span>
           <button type="button" className="btn-secondary" onClick={onFechar}>Cancelar</button>
           <button type="submit" className="btn-primary" disabled={salvando || !!erro}>

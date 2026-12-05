@@ -177,6 +177,10 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   total, sem categoria, a maior categoria; o extrato: o que entrou, o que ainda está no app, os fixos corrigidos, o sem
   categoria), a lista do que entrou (`lancamentosDaImportacao` em `api/importacoes.js`: os da fatura pelo `fatura_id`; os
   do extrato pelo `desfazer`) e no pé: excluir, revisar pendências e abrir o mês nos Lançamentos. O "Excluir" fica ao lado.
+  O PÉ (05/12/2026, a opção A do mockup "Menu, Indicadores, números de hoje e o rodapé do extrato"): "Excluir o extrato / a
+  fatura" é o `.btn-excluir` (o secundário com o texto vermelho e a lixeira; no hover, o fundo e a borda vermelhos — o mesmo
+  no "Excluir o resgate" da Renda fixa) e "Abrir <mês> nos Lançamentos" é o `btn-primary btn-anel` (a seta ↗; no hover, o
+  anel do ↓ do Importar e a seta anda 2px). No Histórico, "Ver" e "Excluir" têm a MESMA caixa (`BTN_LINHA`, 70 × 28px).
 
 ## Revisar pendências (30/10/2026, opção A do mockup "Revisar pendências · a tabela")
 
@@ -476,7 +480,7 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
 
 ## Renda variável (13/11/2026, o mockup "Renda variável", tabela A)
 
-- O QUE É: a Micron direto nos EUA (em dólar), os FIIs e as ações da B3. No menu, Análises: Patrimônio · Indicadores ·
+- O QUE É: a Micron direto nos EUA (em dólar), os FIIs e as ações da B3. No menu (até 05/12/2026; hoje o grupo Investimentos), Análises: Patrimônio · Indicadores ·
   RENDA FIXA (o "Investimentos" de antes, renomeado a pedido; a tela e o /investimentos são os mesmos) · RENDA VARIÁVEL
   (/renda-variavel, `pages/RendaVariavel.jsx`). O IR da renda variável (DARF do mês, apuração anual do exterior) fica para a
   fase seguinte; as operações já guardam o que ele vai pedir (data, preço, taxas, o dólar do dia).
@@ -583,8 +587,8 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
 
 ## Mercado — o acompanhamento das ações (25/11/2026, o mockup aprovado "Acompanhamento das ações")
 
-- `pages/Acompanhamento.jsx` (/mercado, no menu "MERCADO", em Análises LOGO ABAIXO DOS INDICADORES — o nome e o lugar a pedido,
-  25/11/2026; o /acompanhamento de antes leva a ele; os arquivos, o escopo e as chaves do navegador seguem "acompanhamento";
+- `pages/Acompanhamento.jsx` (/mercado, no menu "AÇÕES" — 05/12/2026: o grupo virou "Mercado", com os Indicadores em cima —;
+  antes, o item "Mercado" em Análises logo abaixo dos Indicadores, 25/11/2026; o /acompanhamento de antes leva a ele; os arquivos, o escopo e as chaves do navegador seguem "acompanhamento";
   também no celular, só de ler): o painel do
   MERCADO das suas ações no grid da Visão geral (`GridPersonalizavel`, escopo `acompanhamento_v1`). A LISTA = os ativos do
   cadastro (entram sozinhos) + os que você só ACOMPANHA — `rv_acompanhamento` (MIGRATION 037), por ticker e mercado: a ação
@@ -640,7 +644,11 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
 
 ## Indicadores (06/11/2026, o mockup aprovado "Indicadores e importações", opção A)
 
-- `pages/Indicadores.jsx` (/indicadores, em Análises, entre Patrimônio e Investimentos — os painéis antes da tabela, 09/11/2026): o MERCADO, à parte do seu
+- O MENU PELO ASSUNTO (05/12/2026, a opção A do mockup "Menu, Indicadores, números de hoje e o rodapé do extrato", a pedido:
+  "Análises" misturava o seu patrimônio, as carteiras e o mercado): o grupo INVESTIMENTOS (Patrimônio · Renda fixa · Renda
+  variável) e o grupo MERCADO (Indicadores · Ações — o /mercado de antes, renomeado), os dois no fim da barra
+  (`lib/navegacao.js`; no celular, `SECOES_MOVEL`). A Visão geral fica onde está.
+- `pages/Indicadores.jsx` (/indicadores, no grupo Mercado): o MERCADO, à parte do seu
   dinheiro. O grid da Visão geral (`GridPersonalizavel`, escopo `indicadores_v1`): os cinco números (Selic meta, CDI, IPCA
   de 12 meses, dólar e euro PTAX, com a variação no dia e em 12 meses), "Selic, IPCA e o juro real" (a Selic em degraus, o
   IPCA de 12 meses e a área entre os dois), "O que o mercado espera" (a Focus: IPCA, Selic e dólar do ano e dos dois
@@ -655,6 +663,32 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   "rendia" zero mês a mês). Se ainda faltar uma parte, a tela relê a cada minuto, mantendo o que já tinha vindo. O DÓLAR E O EURO DE AGORA (10/11/2026, a pedido): a PTAX sai uma vez por dia (perto das 13h), então os cartões mostram o câmbio COMERCIAL AO VIVO da AwesomeAPI (`cotacaoAgora`, pública, sem chave; relida a cada minuto com a aba à vista, ao voltar a ela e no ↻, no mínimo 20 s entre leituras), com a hora e o % do dia; a PTAX segue no histórico e o ao vivo entra como o ponto de hoje (`comAgora`, `lerCotacaoAgora`); falhou, o cartão volta à PTAX. A Selic meta vem com datas futuras (vale até a
   próxima reunião): corta-se em hoje. As contas em `lib/indicadores.js` (testada). Os gráficos em
   `components/indicadores/GraficosIndicadores.jsx` (`GraficoLinhas`, `ColunasMes`: SVG na largura MEDIDA, o balão do app).
+- NO JEITO DO APP (05/12/2026, o mesmo mockup, a pedido: os gráficos "destoavam do resto do app"): a LEGENDA É CONTROLE em
+  todo bloco (`LegendaSeries` + `useDestaqueSeries`: o hover acende, o clique fixa; os gráficos recebem `opSerie`), o hover
+  das colunas deixa as outras a 40%, e no canto de cada bloco SÓ O ⤢ (o pop-up com o mesmo bloco; SEM CSV nos gráficos, a
+  pedido; `CaixaIcones`/`BotaoIcone` exportados de `BlocosPatrimonio.jsx`). A SELIC com o período 2 · 5 · 10 anos
+  (`indicadores_selic_periodo`; o SGS diário aceita até 10 anos) e a FAIXA DA META DE INFLAÇÃO em degraus por ano
+  (`metaDeInflacao`/`faixaDaMeta`: 4,5 ± 2 até 2016 … 3 ± 1,5 desde 2024); as MOEDAS com 30 dias · 12 meses · 5 anos e "Em
+  R$ | Variação %" (`indicadores_moeda_modo`: o % desde o início do período); o IPCA com o NÚMERO EM CADA COLUNA (com 20px
+  ou mais), a tracejada da MÉDIA DO ANO e o acumulado do ano e de 12 meses no subtítulo (`ipcaDoAno`); a FOCUS dos últimos ~90
+  dias (o filtro `Data ge` no Olinda) com a seta do que mudou contra a pesquisa de 4 SEMANAS ANTES (verde = melhor para quem
+  investe: a Selic subindo, o IPCA e o dólar caindo) e o balão com hoje, 4 e 12 semanas antes (`focusComHistorico`); a CARTEIRA
+  em gráfico (`ColunasCarteira`: a carteira violeta e o CDI cinza lado a lado, o IPCA do mês em linha, o % do CDI embaixo
+  de cada mês) | tabela (`indicadores_carteira_vista`), e o subtítulo com os 12 meses (`carteiraNoPeriodo`).
+- OS NÚMEROS DE HOJE ESCOLHIDOS PELA PESSOA (05/12/2026, o mesmo mockup): o ✎ na pílula do 👁 ↻ Personalizar (`acoesNoTrilho`,
+  como o "O que acompanhar" da tela Ações — no canto do bloco cobriria o 1º cartão) abre o `ModalNumerosHoje`
+  (`components/indicadores/NumerosHoje.jsx`): o CATÁLOGO por grupo com busca — Juros (Selic, CDI, poupança, TR), Inflação
+  (IPCA 12 meses e do mês, IGP-M e INPC de 12 meses), Moedas (dólar, euro, libra, franco suíço, dólar canadense, iene, peso
+  argentino), Cripto (bitcoin, ethereum), Bolsa (Ibovespa, IFIX, S&P 500, Nasdaq) —, os escolhidos NA ORDEM (a alça ⠿) com a
+  CURVA (30 dias · 12 meses · nenhuma; o que sai por mês, sem os 30 dias) e a VARIAÇÃO (no dia · em 12 meses · nenhuma; a
+  taxa e a inflação em PONTOS PERCENTUAIS em 12 meses — a pílula "▲ 0,25 p.p.", o `sufixo` da `Variacao`), o DESENHO
+  (cartões com curva · compactos · fita) e POR LINHA (auto, 4, 5, 6); "Voltar ao padrão" = os cinco de antes. Guardado em
+  `indicadores_numeros` (só os ids, o desenho e as opções). As contas em `lib/numerosHoje.js` (testada: `lerEscolha` confere
+  o guardado, `opcaoDe`, `fontesDe` = o que ler, `acumulado12`, `recortar`, `montarNumero`). Os dados, só os
+  escolhidos: o SGS 195 (a poupança, um ponto por mês), 7811 (TR), 189 e 188 (IGP-M e INPC do mês → 12 meses) em
+  `seriesExtras`; as moedas ao vivo de uma vez (`cotacoesAgora`, `lerCotacoes`) e o histórico de ~360 dias da AwesomeAPI
+  (`historicoMoeda`, uma vez por sessão; a variação em 12 meses usa o 1º ponto se começar até 20 dias depois); a bolsa pela
+  função `cotacoes` (a ação "ao_vivo" de 12 meses, `indicesDaBolsa`; pede o login; relida a cada 5 minutos).
 - A TAXA DO TESOURO IPCA+ de hoje ficou DE FORA (opção A): o CSV do Tesouro Transparente só abre para o site deles e o JSON
   antigo do Tesouro Direto saiu do ar (410). Trazer pediria um servidor (uma função no Supabase).
 
