@@ -683,19 +683,32 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   investe: a Selic subindo, o IPCA e o dólar caindo) e o balão com hoje, 4 e 12 semanas antes (`focusComHistorico`); a CARTEIRA
   em gráfico (`ColunasCarteira`: a carteira violeta e o CDI cinza lado a lado, o IPCA do mês em linha, o % do CDI embaixo
   de cada mês) | tabela (`indicadores_carteira_vista`), e o subtítulo com os 12 meses (`carteiraNoPeriodo`).
-- OS NÚMEROS DE HOJE ESCOLHIDOS PELA PESSOA (05/12/2026, o mesmo mockup): o ✎ na pílula do 👁 ↻ Personalizar (`acoesNoTrilho`,
-  como o "O que acompanhar" da tela Ações — no canto do bloco cobriria o 1º cartão) e o "✎ Escolher os números" embaixo do
-  cartão do bloco no PERSONALIZAR (05/12/2026, a pedido: lá ninguém achava; `configurar` no catálogo + `onConfigurar` do
-  `GridPersonalizavel`/`PersonalizarModal`, que fecha o modal e abre o do bloco; o modal também ganhou os nomes das áreas
-  `ind_*` e `ac_*`, que apareciam crus) abrem o `ModalNumerosHoje`
-  (`components/indicadores/NumerosHoje.jsx`): o CATÁLOGO por grupo com busca — Juros (Selic, CDI, poupança, TR), Inflação
-  (IPCA 12 meses e do mês, IGP-M e INPC de 12 meses), Moedas (dólar, euro, libra, franco suíço, dólar canadense, iene, peso
-  argentino), Cripto (bitcoin, ethereum), Bolsa (Ibovespa, IFIX, S&P 500, Nasdaq) —, os escolhidos NA ORDEM (a alça ⠿) com a
-  CURVA (30 dias · 12 meses · nenhuma; o que sai por mês, sem os 30 dias) e a VARIAÇÃO (no dia · em 12 meses · nenhuma; a
-  taxa e a inflação em PONTOS PERCENTUAIS em 12 meses — a pílula "▲ 0,25 p.p.", o `sufixo` da `Variacao`), o DESENHO
-  (cartões com curva · compactos · fita) e POR LINHA (auto, 4, 5, 6); "Voltar ao padrão" = os cinco de antes. Guardado em
-  `indicadores_numeros` (só os ids, o desenho e as opções). As contas em `lib/numerosHoje.js` (testada: `lerEscolha` confere
-  o guardado, `opcaoDe`, `fontesDe` = o que ler, `acumulado12`, `recortar`, `montarNumero`). Os dados, só os
+- OS NÚMEROS DE HOJE ESCOLHIDOS PELA PESSOA (05/12/2026), NUMA GRADE LIVRE EDITADA NA PRÓPRIA TELA (05/12/2026, a opção B do
+  mockup "Indicadores · os números de hoje, outras ideias", a pedido: "mais liberdade para alterar o layout"; o pop-up
+  `ModalNumerosHoje` SAIU): o bloco é uma grade de até 6 VAGAS (`vagasNaLargura`, pela largura medida; no celular 2); cada
+  número ocupa 1 a 3 vagas e 1 ou 2 linhas e tem o SEU desenho — CURVA (o `CartaoKpi compacto` com `esticar`: ocupa a vaga e
+  a curva cresce com a altura), COMPACTO (o número e a variação) ou NÚMERO (só ele, grande). A posição é `posicionar` (lib,
+  testada): o jeito do CSS grid SEM `dense` — cada um no 1º lugar depois do anterior, o buraco que ficou para trás não se
+  preenche, então a ordem da tela é a da lista. AS PORTAS: o "✎ Personalizar os números" no HOVER do bloco (no canto de cima,
+  fora dos cartões), o "+ Acrescentar" no hover quando há um buraco na última linha (abre já com a gaveta), o ✎ na pílula do
+  👁 ↻ Personalizar (`acoesNoTrilho`) e o "✎ Personalizar os números" embaixo do cartão do bloco no PERSONALIZAR
+  (`configurar` no catálogo + `onConfigurar` do `GridPersonalizavel`/`PersonalizarModal`; o modal também ganhou os nomes
+  das áreas `ind_*` e `ac_*`). EDITANDO (`NumerosHoje` com `edicao`, um rascunho na página até "Concluir", que guarda, ou
+  "Cancelar"; "Voltar ao padrão" = os cinco de antes com a Selic em 2 vagas): a barra "Editando os números de hoje", a grade
+  tracejada, o CARTÃO ARRASTA (HTML5: solto na metade esquerda ou direita de outro, entra antes ou depois — a barrinha mostra
+  onde; `moverNumero`, testada), o CANTO ESTICA (a largura e a altura em vagas pelo tamanho medido no começo do gesto), o
+  CLIQUE abre o AJUSTE (um balão portado embaixo do cartão: Tirar, desenho, curva 30 dias · 12 meses — o que sai por mês só
+  tem 12 —, variação, largura, altura e "← Antes / Depois →", o caminho do teclado) e o "+ Acrescentar" abre a GAVETA à direita
+  (`LARGURA_GAVETA` 340px, fixa): a busca em todos, UMA ABA POR GRUPO (a lista nunca fica cortada), cada linha com o VALOR e
+  a CURVINHA de hoje (editando, a página lê o catálogo inteiro); clicar acrescenta no fim, arrastar põe antes ou depois de um
+  cartão. Com a gaveta aberta o miolo do bloco ganha o `paddingRight` dela (as vagas são as mesmas, mais estreitas). O
+  CATÁLOGO: Juros (Selic, CDI, poupança, TR), Inflação (IPCA 12 meses e do mês, IGP-M e INPC de 12 meses), Moedas (dólar,
+  euro, libra, franco suíço, dólar canadense, iene, peso argentino), Cripto (bitcoin, ethereum), Bolsa (Ibovespa, IFIX, S&P
+  500, Nasdaq); a VARIAÇÃO da taxa e da inflação em PONTOS PERCENTUAIS em 12 meses (a pílula "▲ 0,25 p.p.", o `sufixo` da
+  `Variacao`). Guardado em `indicadores_numeros` ({ ids, opcoes: { id: { curva, variacao, desenho, w, h } } }, nenhum
+  valor); a escolha do jeito de antes (`layout` para todos) é lida com 'compactos' e 'fita' — e a curva "nenhuma" — virando o
+  desenho compacto. As contas em `lib/numerosHoje.js` (testada: `lerEscolha`, `opcaoDe`, `posicionar`, `moverNumero`,
+  `vagasNaLargura`, `fontesDe` = o que ler, `acumulado12`, `recortar`, `montarNumero`). Os dados, só os
   escolhidos: o SGS 195 (a poupança, um ponto por mês), 7811 (TR), 189 e 188 (IGP-M e INPC do mês → 12 meses) em
   `seriesExtras`; as moedas ao vivo de uma vez (`cotacoesAgora`, `lerCotacoes`) e o histórico de ~360 dias da AwesomeAPI
   (`historicoMoeda`, uma vez por sessão; a variação em 12 meses usa o 1º ponto se começar até 20 dias depois); a bolsa pela
@@ -863,7 +876,9 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   "◷ média desde o 1º mês (gasto fixo)".
 - Gastos por origem = rosca com UMA COR POR ORIGEM (`--origem-cartao/-fixo/-manual` no index.css — azul, laranja e,
   desde 02/11/2026, CINZA nos avulsos: o violeta se confundia com o "Sobrou" do Saldo do mês ao lado — validadas nos
-  dois temas) e o centro que conta a fatia sob o cursor. Ela MEDE a caixa e escolhe o arranjo que cabe (rosca ao
+  dois temas) e o centro que conta a fatia sob o cursor. CADA FATIA É UM ARCO PREENCHIDO (`arcoDaRosca`, 05/12/2026, a
+  pedido: a borda "não parecia nítida"), não um círculo com `stroke-dasharray` — o traço tracejado o Chrome serrilha em
+  escala fracionária; o `d` vai também no style para o arco engrossar animado no hover. Ela MEDE a caixa e escolhe o arranjo que cabe (rosca ao
   lado ou em cima; legenda completa ou de uma linha — `arranjoRosca`): o bloco não rola. DENTRO DE "CARTÃO (FATURAS)"
   (03/11/2026, a pedido) a fatia de cada cartão: o arco em tons da cor do cartão e uma linha por cartão na legenda
   ("65%" = do cartão; o centro dá o % do total) — `partes` do item, de `porCartao` (`resumoPeriodo`), que sai do
@@ -891,7 +906,9 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
 - O SALDO TEM BLOCO PRÓPRIO, "Saldo do mês" (`vg_saldo`, 29/10/2026, opção A do mockup): a forma "Saldo"
   saiu das colunas, mas a LINHA BRANCA DO SALDO FICA nelas e em "Linhas" (voltou a pedido: ajuda a ler; ponto
   vermelho no mês que faltou). `SaldoDoMes` em `GraficosVisao.jsx`: barras divergentes (sobrou para cima, faltou para
-  baixo) com o número e a linha do ACUMULADO no período (os quatro números de cima saíram: o cartão do Saldo já os diz). Fica
+  baixo) com o número e a linha do ACUMULADO no período (os quatro números de cima saíram: o cartão do Saldo já os diz).
+  O RÓTULO DO FIM DA LINHA ("R$ X no período", 05/12/2026): com o último ponto na metade direita ele vai À ESQUERDA do ponto
+  (por cima se a linha chega subindo, por baixo se descendo) — à direita, no último mês, passava da borda e era cortado. Fica
   logo abaixo das colunas, da mesma largura e com a mesma calha (cada mês embaixo do seu). Escopo do grid
   `visao_v4`: quem tinha a disposição salva ganha o bloco abaixo do "Entradas × gastos" (`abaixoDe`) e ligado
   (`ligarDepoisDe`, o `configurar` do `ESCOPO_ANTIGO` — sem ele, a lista salva o deixaria desligado).

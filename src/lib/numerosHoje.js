@@ -46,9 +46,16 @@ const POR_ID = Object.fromEntries(CATALOGO_NUMEROS.map((n) => [n.id, n]));
 export const numeroDoCatalogo = (id) => POR_ID[id] ?? null;
 export const ehLento = (def) => def.tipo === 'taxa' || def.tipo === 'mes' || def.tipo === 'acum';
 
-export const LAYOUTS = ['cartoes', 'compactos', 'fita'];
-export const POR_LINHA = ['auto', '4', '5', '6'];
-export const PADRAO_NUMEROS = { ids: ['selic', 'cdi', 'ipca12', 'usd', 'eur'], layout: 'cartoes', porLinha: 'auto', opcoes: {} };
+// A GRADE LIVRE (05/12/2026, a opção B do mockup "Indicadores · os números de hoje, outras ideias", a pedido: "mais liberdade
+// para alterar o layout"): o bloco é uma grade de até 6 VAGAS; cada número ocupa 1 a 3 vagas de largura (`w`) e 1 ou 2
+// linhas (`h`) e tem o SEU desenho — 'curva' (o cartão com a curva embaixo), 'compacto' (o número e a variação) ou 'numero'
+// (só o número, grande). Antes o desenho era um só para todos (cartões · compactos · fita) e "por linha"; a escolha
+// guardada nesse jeito é lida com o desenho de antes em cada número (a fita vira compacto).
+export const DESENHOS_CARTAO = ['curva', 'compacto', 'numero'];
+export const LARGURAS = [1, 2, 3];
+export const ALTURAS = [1, 2];
+export const MAX_VAGAS = 6;
+export const PADRAO_NUMEROS = { ids: ['selic', 'cdi', 'ipca12', 'usd', 'eur'], opcoes: { selic: { w: 2 } } };
 
 // AS OPÇÕES DE CADA NÚMERO: a curva e a variação que fazem sentido para ele. O que sai uma vez por mês não tem a curva de 30
 // dias; o que muda devagar não tem a variação do dia.
@@ -63,35 +70,90 @@ export function opcaoDe(escolha, id) {
   if (!def) return null;
   const o = escolha?.opcoes?.[id] ?? {};
   const curvas = curvasDe(def); const vars = variacoesDe(def);
+  const desenho = DESENHOS_CARTAO.includes(o.desenho) ? o.desenho : 'curva';
+  // o cartão com curva sempre tem uma (a "nenhuma" de antes é o desenho compacto)
+  const curva = curvas.includes(o.curva) && !(desenho === 'curva' && o.curva === 'nenhuma') ? o.curva : (ehLento(def) ? '12m' : '30d');
   return {
-    curva: curvas.includes(o.curva) ? o.curva : (ehLento(def) ? '12m' : '30d'),
+    curva,
     variacao: vars.includes(o.variacao) ? o.variacao : (ehLento(def) ? '12m' : 'dia'),
+    desenho,
+    w: LARGURAS.includes(o.w) ? o.w : 1,
+    h: ALTURAS.includes(o.h) ? o.h : 1,
   };
 }
 
-// A ESCOLHA GUARDADA, conferida: id que não existe sai (e o repetido), desenho e "por linha" fora da lista voltam ao padrão,
-// opção que não vale para o número sai. Sem nada guardado (ou ilegível), o padrão — os cinco de antes.
+// A ESCOLHA GUARDADA, conferida: id que não existe sai (e o repetido), opção que não vale para o número sai. Sem nada
+// guardado (ou ilegível), o padrão — os cinco de antes, a Selic com 2 vagas. O jeito de antes (`layout` para todos):
+// 'compactos' e 'fita' viram o desenho 'compacto' de cada número que não tem o seu.
 export function lerEscolha(texto) {
   let e = null;
   try { e = texto ? JSON.parse(texto) : null; } catch { e = null; }
-  if (!e || typeof e !== 'object' || !Array.isArray(e.ids)) return { ...PADRAO_NUMEROS, opcoes: {} };
+  const padrao = () => ({ ids: [...PADRAO_NUMEROS.ids], opcoes: JSON.parse(JSON.stringify(PADRAO_NUMEROS.opcoes)) });
+  if (!e || typeof e !== 'object' || !Array.isArray(e.ids)) return padrao();
   const ids = [...new Set(e.ids.filter((id) => POR_ID[id]))];
+  const antigo = e.layout === 'compactos' || e.layout === 'fita' ? 'compacto' : null;
   const opcoes = {};
   for (const id of ids) {
-    const o = e.opcoes?.[id];
-    if (!o) continue;
+    const o = e.opcoes?.[id] ?? {};
     const def = POR_ID[id]; const limpo = {};
     if (curvasDe(def).includes(o.curva)) limpo.curva = o.curva;
     if (variacoesDe(def).includes(o.variacao)) limpo.variacao = o.variacao;
+    if (DESENHOS_CARTAO.includes(o.desenho)) limpo.desenho = o.desenho;
+    else if (antigo || o.curva === 'nenhuma') limpo.desenho = 'compacto';
+    if (LARGURAS.includes(o.w) && o.w > 1) limpo.w = o.w;
+    if (ALTURAS.includes(o.h) && o.h > 1) limpo.h = o.h;
     if (Object.keys(limpo).length) opcoes[id] = limpo;
   }
-  return {
-    ids,
-    layout: LAYOUTS.includes(e.layout) ? e.layout : 'cartoes',
-    porLinha: POR_LINHA.includes(e.porLinha) ? e.porLinha : 'auto',
-    opcoes,
-  };
+  return { ids, opcoes };
 }
+
+// QUANTAS VAGAS cabem na largura medida: cada uma com pelo menos `minimo` px; de 2 a 6.
+export function vagasNaLargura(largura, minimo = 150, vao = 12) {
+  return Math.max(2, Math.min(MAX_VAGAS, Math.floor((largura + vao) / (minimo + vao))));
+}
+
+// ONDE CADA NÚMERO FICA na grade de `cols` vagas, na ordem da lista: o mesmo jeito do CSS grid sem `dense` — cada um vai
+// para o primeiro lugar em que cabe DEPOIS do anterior (um buraco que ficou para trás não é preenchido por quem vem depois,
+// então a ordem da tela é a da lista). A largura maior que as vagas encolhe. Devolve { pos: { id: { x, y, w, h } } (x e y
+// de 0), linhas, fim: { x, y } — o primeiro lugar livre de 1 × 1 depois do último (o "+ Acrescentar") }.
+export function posicionar(itens, cols) {
+  const ocupado = [];
+  const livre = (x, y, w, h) => {
+    if (x + w > cols) return false;
+    for (let j = y; j < y + h; j += 1) for (let i = x; i < x + w; i += 1) if (ocupado[j]?.[i]) return false;
+    return true;
+  };
+  const marcar = (x, y, w, h) => {
+    for (let j = y; j < y + h; j += 1) { ocupado[j] = ocupado[j] ?? []; for (let i = x; i < x + w; i += 1) ocupado[j][i] = true; }
+  };
+  const pos = {};
+  let cx = 0; let cy = 0;
+  const achar = (w, h) => {
+    let x = cx; let y = cy;
+    while (!livre(x, y, w, h)) { x += 1; if (x + w > cols) { x = 0; y += 1; } }
+    return [x, y];
+  };
+  for (const it of itens) {
+    const w = Math.min(it.w ?? 1, cols); const h = it.h ?? 1;
+    const [x, y] = achar(w, h);
+    marcar(x, y, w, h);
+    pos[it.id] = { x, y, w, h };
+    cx = x + w; cy = y;
+    if (cx >= cols) { cx = 0; cy = y + 1; }
+  }
+  const [fx, fy] = achar(1, 1);
+  const linhas = Math.max(ocupado.length, 0);
+  return { pos, linhas, fim: { x: fx, y: fy } };
+}
+
+// MOVER um número para antes (ou depois) de outro; `alvo` null = para o fim. Um id novo entra no lugar.
+export function moverNumero(ids, id, alvo, depois = false) {
+  const sem = ids.filter((x) => x !== id);
+  if (alvo === null || alvo === undefined || alvo === id || !sem.includes(alvo)) return alvo === id ? ids : [...sem, id];
+  const i = sem.indexOf(alvo) + (depois ? 1 : 0);
+  return [...sem.slice(0, i), id, ...sem.slice(i)];
+}
+
 
 // O QUE PRECISA SER LIDO para os números escolhidos: as séries do Banco Central de fora das cinco de sempre, os pares de
 // moeda ao vivo e o histórico deles (o dólar e o euro já vêm pela PTAX) e os índices da bolsa.

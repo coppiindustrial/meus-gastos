@@ -63,7 +63,7 @@ export const variacaoSaldo = (atual, antes) => (antes ? Math.round(((atual - ant
 export function CartaoKpi({
   icone, cor, rotulo, valor, valorCurto, corValor = 'text-gray-900', variacao: v, sobeBom = true, tituloVariacao,
   sub, serie = [], formatar = formatBRL, onClicar, onMes, ativo = false, compacto = false, titulo, nota, itensBalao,
-  tituloBalao, base = null, rodape = null, sufixoVariacao = '%',
+  tituloBalao, base = null, rodape = null, sufixoVariacao = '%', esticar = false,
 }) {
   const [hover, setHover] = useState(null); // { i, pos }
   const vals = serie.map((m) => m.valor);
@@ -99,7 +99,7 @@ export function CartaoKpi({
     // quadro. A curva tem o seu `overflow-hidden`, para a sombra do cartão poder sair pelas bordas.
     <div role={onClicar ? 'button' : undefined} tabIndex={onClicar ? 0 : undefined} title={titulo}
       onClick={onClicar} onKeyDown={onClicar ? (e) => { if (e.key === 'Enter') onClicar(); } : undefined}
-      className={`card group relative isolate flex min-w-0 flex-col !rounded-[10px] transition-[transform,border-color] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] will-change-transform hover:-translate-y-[2px] hover:border-gray-300 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+      className={`card group relative isolate flex min-w-0 flex-col !rounded-[10px] ${esticar ? 'h-full' : ''} transition-[transform,border-color] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] will-change-transform hover:-translate-y-[2px] hover:border-gray-300 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
         onClicar ? 'cursor-pointer' : ''} ${ativo ? 'ring-2 ring-gray-800' : ''}`}>
       <span aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 rounded-[10px] opacity-0 shadow-[0_14px_30px_-10px_rgba(20,28,44,.22)] transition-opacity duration-300 ease-out group-hover:opacity-100" />
@@ -122,10 +122,10 @@ export function CartaoKpi({
       {/* A CURVA, na base do cartão. O SVG estica na largura (`preserveAspectRatio="none"`) com o traço
           sem escalar; o ponto é uma <div> numa caixa da MESMA altura do SVG (senão ele fica fora da reta). */}
       {temCurva ? (
-        <div className={`${compacto ? 'mt-1' : 'mt-2'} hidden overflow-hidden rounded-b-[10px] sm:block`} onMouseMove={mover} onMouseLeave={() => setHover(null)}
+        <div className={`${compacto ? 'mt-1' : 'mt-2'} hidden overflow-hidden rounded-b-[10px] ${esticar ? 'min-h-0 flex-1 flex-col sm:flex' : 'sm:block'}`} onMouseMove={mover} onMouseLeave={() => setHover(null)}
           onClick={(e) => { if (hover && onMes) { e.stopPropagation(); onMes(serie[hover.i].competencia); } }}>
-          <div className="relative" style={{ height: H }}>
-            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block w-full overflow-visible" style={{ height: H }} aria-hidden="true">
+          <div className={esticar ? 'relative flex-1' : 'relative'} style={esticar ? { minHeight: H } : { height: H }}>
+            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={`block w-full overflow-visible ${esticar ? 'absolute inset-0 h-full' : ''}`} style={esticar ? undefined : { height: H }} aria-hidden="true">
               <defs>
                 <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor={cor} stopOpacity=".22" />

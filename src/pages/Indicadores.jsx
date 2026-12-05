@@ -9,13 +9,13 @@ import BalaoGrafico, { useBalao } from '../components/graficos/BalaoGrafico.jsx'
 import LegendaSeries, { useDestaqueSeries } from '../components/graficos/LegendaSeries.jsx';
 import { BotaoIcone, CaixaIcones, IcoAmpliar } from '../components/patrimonio/BlocosPatrimonio.jsx';
 import { ColunasCarteira, ColunasMes, GraficoLinhas } from '../components/indicadores/GraficosIndicadores.jsx';
-import { ModalNumerosHoje, NumerosHoje } from '../components/indicadores/NumerosHoje.jsx';
+import { NumerosHoje } from '../components/indicadores/NumerosHoje.jsx';
 import useCarteira from '../components/patrimonio/useCarteira.js';
 import { carregarIndicadores, cotacoesAgora, historicoMoeda, indicesDaBolsa, seriesExtras } from '../api/indicadores.js';
 import {
   carteiraContraIndices, carteiraNoPeriodo, comAgora, degraus, faixaDaMeta, focusComHistorico, ipcaDoAno, juroReal, ultimo,
 } from '../lib/indicadores.js';
-import { fontesDe, lerEscolha, montarNumero, numeroDoCatalogo, opcaoDe } from '../lib/numerosHoje.js';
+import { CATALOGO_NUMEROS, PADRAO_NUMEROS, fontesDe, lerEscolha, montarNumero, numeroDoCatalogo, opcaoDe } from '../lib/numerosHoje.js';
 import { competenciaAtual, competenciaCurta, formatDate, nomeCompetencia, todayISO } from '../lib/format.js';
 import { lsGet, lsSet } from '../lib/storage.js';
 import { useNoCelular } from '../lib/celular.js';
@@ -48,7 +48,7 @@ const horaDe = (seg) => new Date(seg * 1000).toLocaleTimeString('pt-BR', { hour:
 const diaDe = (seg) => new Date((seg - 3 * 3600) * 1000).toISOString().slice(0, 10);
 
 const CATALOGO = [
-  { id: 'ind_kpis', titulo: 'Os números de hoje', area: 'ind_numeros', x: 0, y: 0, w: 12, h: 4, alturaMedida: true, minPx: 300, configurar: 'Escolher os números' },
+  { id: 'ind_kpis', titulo: 'Os números de hoje', area: 'ind_numeros', x: 0, y: 0, w: 12, h: 4, alturaMedida: true, minPx: 300, configurar: 'Personalizar os números' },
   { id: 'ind_selic', titulo: 'Selic, IPCA e o juro real', area: 'ind_graficos', x: 0, y: 4, w: 8, h: 11, minH: 7, minPx: 420 },
   { id: 'ind_focus', titulo: 'O que o mercado espera', area: 'ind_graficos', x: 8, y: 4, w: 4, h: 11, minH: 6, minPx: 300 },
   { id: 'ind_moedas', titulo: 'Dólar e euro', area: 'ind_graficos', x: 0, y: 15, w: 6, h: 10, minH: 6, minPx: 360 },
@@ -119,9 +119,15 @@ export default function Indicadores() {
 
   // ------------------------------------------------------------ os números de hoje: a escolha e o que ela pede
   const [escolha, setEscolha] = useState(() => lerEscolha(lsGet('indicadores_numeros')));
-  const [editando, setEditando] = useState(false);
-  const salvarEscolha = (e) => { setEscolha(e); lsSet('indicadores_numeros', JSON.stringify(e)); setEditando(false); };
-  const fontes = useMemo(() => fontesDe(escolha.ids), [escolha.ids]);
+  // EDITANDO NA PRÓPRIA TELA (a grade livre): o rascunho vale na tela até "Concluir" (guarda) ou "Cancelar"; enquanto edita,
+  // lê-se o catálogo inteiro — a gaveta mostra o valor e a curva de cada um
+  const [rasc, setRasc] = useState(null);
+  const [comGaveta, setComGaveta] = useState(false);
+  const editar = (gaveta = false) => { setRasc((r) => r ?? JSON.parse(JSON.stringify(escolha))); setComGaveta(gaveta); };
+  const concluir = () => { setEscolha(rasc); lsSet('indicadores_numeros', JSON.stringify(rasc)); setRasc(null); };
+  const vista = rasc ?? escolha;
+  const idsLer = useMemo(() => (rasc ? CATALOGO_NUMEROS.map((n) => n.id) : escolha.ids), [rasc, escolha.ids]);
+  const fontes = useMemo(() => fontesDe(idsLer), [idsLer]);
   // as séries de fora das de sempre (a poupança, a TR, o IGP-M, o INPC): lidas quando escolhidas
   const [extras, setExtras] = useState({});
   useEffect(() => {
@@ -181,9 +187,9 @@ export default function Indicadores() {
   const real = juroReal(selicHoje?.[1] ?? null, ipca12?.[1] ?? null);
 
   // ------------------------------------------------------------ cada número escolhido, pronto para desenhar
-  const numeros = useMemo(() => escolha.ids.map((id) => {
+  const todos = useMemo(() => Object.fromEntries(idsLer.map((id) => {
     const def = numeroDoCatalogo(id);
-    const opcao = opcaoDe(escolha, id);
+    const opcao = opcaoDe(vista, id);
     let serie;
     let agoraN = null;
     if (id === 'selic') serie = d.selic;
@@ -223,11 +229,12 @@ export default function Indicadores() {
     }
     else if (def.chave) { const q = bolsa?.[def.chave]?.quando; sub = q ? (diaDe(q) === hoje ? `hoje · ${horaDe(q)}` : `fechamento ${diaMes(diaDe(q))}`) : diaMes(n.data); }
     const mensal = def.tipo === 'mes' || def.tipo === 'acum' || opcao.curva === '12m';
-    return {
-      ...n, valorTxt: formatar(n.valor), sub, formatar,
+    return [id, {
+      ...n, opcao, valorTxt: formatar(n.valor), sub, formatar,
       tituloBalao: (iso) => (!iso ? '' : mensal ? nomeCompetencia(iso.slice(0, 7)) : formatDate(iso)),
-    };
-  }), [escolha, d, dados, sUsd, sEur, vivo, hist, bolsa, extras, hoje, ultimaMudanca, antesDela, ipcaMes, ipca12]); // eslint-disable-line react-hooks/exhaustive-deps
+    }];
+  })), [idsLer, vista, d, dados, sUsd, sEur, vivo, hist, bolsa, extras, hoje, ultimaMudanca, antesDela, ipcaMes, ipca12]); // eslint-disable-line react-hooks/exhaustive-deps
+  const numeros = useMemo(() => vista.ids.map((id) => todos[id]).filter(Boolean), [vista.ids, todos]);
 
   // ------------------------------------------------------------ os blocos
   const [ampliado, setAmpliado] = useState(null);
@@ -268,7 +275,11 @@ export default function Indicadores() {
   const kpis = (
     <div className="card !border-0 !bg-transparent !shadow-none">
       <CardAutoAltura id="ind_kpis">
-        <NumerosHoje numeros={numeros} layout={escolha.layout} porLinha={escolha.porLinha} movel={movel} onEscolher={movel ? undefined : () => setEditando(true)} />
+        <NumerosHoje numeros={numeros} movel={movel} onEditar={movel ? undefined : editar}
+          edicao={rasc && !movel ? {
+            rasc, setRasc, todos, gaveta: comGaveta, onConcluir: concluir, onCancelar: () => setRasc(null),
+            onPadrao: () => setRasc(JSON.parse(JSON.stringify(PADRAO_NUMEROS))),
+          } : null} />
       </CardAutoAltura>
     </div>
   );
@@ -437,11 +448,11 @@ export default function Indicadores() {
       </div>
     );
   }
-  // O ✎ DOS NÚMEROS DE HOJE mora na pílula do 👁 ↻ Personalizar (como o "O que acompanhar" da tela Ações): no canto do bloco,
-  // cobriria o primeiro cartão
+  // O ✎ DOS NÚMEROS DE HOJE também mora na pílula do 👁 ↻ Personalizar (como o "O que acompanhar" da tela Ações); a porta
+  // principal é o "Personalizar os números" no hover do bloco
   const acoes = (
-    <Tooltip label="Os números de hoje: o que aparece">
-      <button type="button" aria-label="Os números de hoje: o que aparece" onClick={() => setEditando(true)}
+    <Tooltip label="Personalizar os números de hoje">
+      <button type="button" aria-label="Personalizar os números de hoje" onClick={() => editar(false)}
         className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-[6px] text-gray-600 transition-colors duration-[120ms] hover:bg-gray-200 active:bg-gray-300">
         <IconLapis className="h-[15px] w-[15px]" />
       </button>
@@ -449,7 +460,7 @@ export default function Indicadores() {
   );
   return (
     <>
-      <GridPersonalizavel escopo="indicadores_v1" titulo="Indicadores" acessorio={acessorio} acoesNoTrilho={acoes} onConfigurar={(id) => { if (id === 'ind_kpis') setEditando(true); }}
+      <GridPersonalizavel escopo="indicadores_v1" titulo="Indicadores" acessorio={acessorio} acoesNoTrilho={acoes} onConfigurar={(id) => { if (id === 'ind_kpis') editar(false); }}
         catalogo={CATALOGO} permitidos={CATALOGO} renderWidget={(id) => renderWidget(id)} pronto={!!dados} onAtualizar={recarregar} atualizando={carregando} />
       {ampliado && (
         <Modal open onClose={() => setAmpliado(null)} title={TITULOS[ampliado]} alturaCheia padding="p-0"
@@ -457,7 +468,6 @@ export default function Indicadores() {
           {renderWidget(ampliado, true)}
         </Modal>
       )}
-      {editando && <ModalNumerosHoje escolha={escolha} onSalvar={salvarEscolha} onClose={() => setEditando(false)} />}
     </>
   );
 }

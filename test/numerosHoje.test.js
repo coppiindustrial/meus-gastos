@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATALOGO_NUMEROS, PADRAO_NUMEROS, acumulado12, curvasDe, fontesDe, lerEscolha, montarNumero, numeroDoCatalogo, opcaoDe,
-  primeiroDoMes, recortar, variacoesDe,
+  moverNumero, posicionar, primeiroDoMes, recortar, vagasNaLargura, variacoesDe,
 } from '../src/lib/numerosHoje.js';
 
 // Dados FICTÍCIOS.
@@ -21,14 +21,53 @@ test('a escolha guardada é conferida', () => {
   assert.deepEqual(lerEscolha(null), PADRAO_NUMEROS);
   assert.deepEqual(lerEscolha('{quebrado'), PADRAO_NUMEROS);
   const e = lerEscolha(JSON.stringify({
-    ids: ['usd', 'nada', 'usd', 'ipca12'], layout: 'fita', porLinha: '9',
-    opcoes: { usd: { curva: '12m', variacao: 'xyz' }, ipca12: { curva: '30d' }, nada: { curva: '12m' } },
+    ids: ['usd', 'nada', 'usd', 'ipca12', 'btc'],
+    opcoes: { usd: { curva: '12m', variacao: 'xyz', w: 2, h: 2 }, ipca12: { curva: '30d', desenho: 'numero', w: 9 }, btc: { desenho: 'x', h: 1 }, nada: { curva: '12m' } },
   }));
-  assert.deepEqual(e, { ids: ['usd', 'ipca12'], layout: 'fita', porLinha: 'auto', opcoes: { usd: { curva: '12m' } } });
-  // as opções que faltam vêm pelo tipo: o lento, 12 meses; o de todo dia, 30 dias e o dia
-  assert.deepEqual(opcaoDe(e, 'usd'), { curva: '12m', variacao: 'dia' });
-  assert.deepEqual(opcaoDe(e, 'ipca12'), { curva: '12m', variacao: '12m' });
+  assert.deepEqual(e, { ids: ['usd', 'ipca12', 'btc'], opcoes: { usd: { curva: '12m', w: 2, h: 2 }, ipca12: { desenho: 'numero' } } });
+  // as opções que faltam vêm pelo tipo: o lento, 12 meses; o de todo dia, 30 dias e o dia; o desenho, a curva; 1 × 1
+  assert.deepEqual(opcaoDe(e, 'usd'), { curva: '12m', variacao: 'dia', desenho: 'curva', w: 2, h: 2 });
+  assert.deepEqual(opcaoDe(e, 'ipca12'), { curva: '12m', variacao: '12m', desenho: 'numero', w: 1, h: 1 });
   assert.equal(opcaoDe(e, 'nada'), null);
+});
+
+test('a escolha do jeito de antes: o desenho de todos vira o de cada um', () => {
+  const e = lerEscolha(JSON.stringify({ ids: ['selic', 'usd'], layout: 'fita', porLinha: '5', opcoes: { usd: { desenho: 'curva' } } }));
+  assert.deepEqual(e, { ids: ['selic', 'usd'], opcoes: { selic: { desenho: 'compacto' }, usd: { desenho: 'curva' } } });
+  assert.deepEqual(lerEscolha(JSON.stringify({ ids: ['cdi'], layout: 'cartoes' })), { ids: ['cdi'], opcoes: {} });
+});
+
+test('as vagas que cabem na largura', () => {
+  assert.equal(vagasNaLargura(1200), 6);
+  assert.equal(vagasNaLargura(640), 4);
+  assert.equal(vagasNaLargura(500), 3);
+  assert.equal(vagasNaLargura(200), 2);
+});
+
+test('a grade: cada um no primeiro lugar depois do anterior, sem voltar ao buraco', () => {
+  // A(2×2) B C(1×2) D(2) → linha 0: A A B C · linha 1: A A D D C? D tem 2 e cabe em x 2-3 da linha 1? C ocupa x 3 → não; vai para a linha 2
+  const g = posicionar([{ id: 'a', w: 2, h: 2 }, { id: 'b' }, { id: 'c', h: 2 }, { id: 'd', w: 2 }], 4);
+  assert.deepEqual(g.pos, {
+    a: { x: 0, y: 0, w: 2, h: 2 }, b: { x: 2, y: 0, w: 1, h: 1 }, c: { x: 3, y: 0, w: 1, h: 2 }, d: { x: 0, y: 2, w: 2, h: 1 },
+  });
+  assert.equal(g.linhas, 3);
+  assert.deepEqual(g.fim, { x: 2, y: 2 });
+  // o buraco em (2,1) ficou para trás: quem vem depois de D não volta a ele
+  const h = posicionar([{ id: 'a', w: 2, h: 2 }, { id: 'b' }, { id: 'c', h: 2 }, { id: 'd', w: 2 }, { id: 'e' }], 4);
+  assert.deepEqual(h.pos.e, { x: 2, y: 2, w: 1, h: 1 });
+  // largura maior que as vagas encolhe; cheia, o "+" vai para a linha seguinte
+  const i = posicionar([{ id: 'a', w: 3 }, { id: 'b' }], 2);
+  assert.deepEqual(i.pos, { a: { x: 0, y: 0, w: 2, h: 1 }, b: { x: 0, y: 1, w: 1, h: 1 } });
+  assert.deepEqual(posicionar([{ id: 'a', w: 2 }], 2).fim, { x: 0, y: 1 });
+  assert.deepEqual(posicionar([], 6), { pos: {}, linhas: 0, fim: { x: 0, y: 0 } });
+});
+
+test('mover um número', () => {
+  assert.deepEqual(moverNumero(['a', 'b', 'c'], 'c', 'a'), ['c', 'a', 'b']);
+  assert.deepEqual(moverNumero(['a', 'b', 'c'], 'a', 'b', true), ['b', 'a', 'c']);
+  assert.deepEqual(moverNumero(['a', 'b', 'c'], 'a', null), ['b', 'c', 'a']);
+  assert.deepEqual(moverNumero(['a', 'b'], 'x', 'b'), ['a', 'x', 'b']);
+  assert.deepEqual(moverNumero(['a', 'b'], 'a', 'a'), ['a', 'b']);
 });
 
 test('o que ler para os números escolhidos', () => {

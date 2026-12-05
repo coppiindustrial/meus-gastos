@@ -527,6 +527,11 @@ export function SaldoDoMes({ meses, ctrl, onMes, rotulosAte = 12 }) {
   });
   if (atual.length) trechos.push(atual);
   const kFim = acum.map((v, k) => (v === null ? -1 : k)).filter((k) => k >= 0).pop();
+  // O RÓTULO DO FIM DA LINHA ("R$ X no período") vai à direita do ponto; com o ponto na metade direita ele passava da borda
+  // do bloco e era cortado (05/12/2026, a pedido: "algo escondido ao lado do 287,5"). Aí ele fica À ESQUERDA, por cima da
+  // linha se ela chega subindo (o caminho dela fica embaixo) e por baixo se chega descendo.
+  const fimDentro = kFim !== undefined && x(kFim) > 55;
+  const fimSobe = kFim !== undefined && (kFim === 0 || acum[kFim - 1] === null || acum[kFim] >= acum[kFim - 1]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -565,8 +570,9 @@ export function SaldoDoMes({ meses, ctrl, onMes, rotulosAte = 12 }) {
           {kFim !== undefined && ctrl.opSerie('acumulado') === 1 && (
             <>
               <span className="pointer-events-none absolute h-[8px] w-[8px] -translate-x-1/2 translate-y-1/2 rounded-full" style={{ left: `${x(kFim)}%`, bottom: pct(fr(acum[kFim])), background: COR_SALDO }} />
-              <span className="pointer-events-none absolute ml-2 hidden translate-y-1/2 whitespace-nowrap text-[10.5px] font-semibold tabular-nums sm:block"
-                style={{ left: `${x(kFim)}%`, bottom: pct(fr(acum[kFim])), color: COR_SALDO }}>{brlCurto(acum[kFim])} no período</span>
+              <span className={`pointer-events-none absolute hidden whitespace-nowrap text-[10.5px] font-semibold tabular-nums sm:block ${
+                fimDentro ? `-translate-x-full ${fimSobe ? '-translate-y-[6px]' : 'translate-y-[calc(100%+6px)]'}` : 'ml-2 translate-y-1/2'}`}
+                style={{ left: fimDentro ? `calc(${x(kFim)}% - 4px)` : `${x(kFim)}%`, bottom: pct(fr(acum[kFim])), color: COR_SALDO }}>{brlCurto(acum[kFim])} no período</span>
             </>
           )}
           {m && <div className={CLASSE_GUIA} style={{ left: `${x(i)}%` }} />}
@@ -655,6 +661,22 @@ function useCaixaDoPai(ref) {
 // legenda completa ganha uma linha por parte, com o valor e quanto ela é DO ITEM ("65% do cartão"); o cursor numa
 // parte faz o centro contá-la (o % ali é do total, como o das origens).
 const TONS_PARTE = [1, 0.62, 0.4, 0.26];
+// UMA FATIA DA ROSCA COMO ARCO PREENCHIDO (05/12/2026, a pedido: "a borda não parece nítida, como se tivesse uma falha"):
+// antes era um círculo com `stroke-dasharray`, e o Chrome serrilha o traço tracejado na escala de 125% do Windows (a borda
+// de dentro saía em degraus). O preenchimento tem a suavização de sempre. `ini` e `len` no comprimento da volta (C), `larg`
+// = a espessura do anel; a volta inteira são dois anéis com `evenodd`.
+function arcoDaRosca(cx, cy, R, larg, ini, len, C) {
+  const ro = R + larg / 2; const ri = R - larg / 2;
+  const a0 = (ini / C) * 2 * Math.PI - Math.PI / 2;
+  const span = (len / C) * 2 * Math.PI;
+  const p = (r, a) => `${(cx + r * Math.cos(a)).toFixed(3)} ${(cy + r * Math.sin(a)).toFixed(3)}`;
+  if (span >= 2 * Math.PI - 1e-4) {
+    const anel = (r) => `M ${p(r, 0)} A ${r} ${r} 0 1 1 ${p(r, Math.PI)} A ${r} ${r} 0 1 1 ${p(r, 0)} Z`;
+    return `${anel(ro)} ${anel(ri)}`;
+  }
+  const a1 = a0 + span; const grande = span > Math.PI ? 1 : 0;
+  return `M ${p(ro, a0)} A ${ro} ${ro} 0 ${grande} 1 ${p(ro, a1)} L ${p(ri, a1)} A ${ri} ${ri} 0 ${grande} 0 ${p(ri, a0)} Z`;
+}
 const ALT_PARTE = 21; // a linha de uma parte na legenda completa (para o arranjo)
 export function RoscaOrigem({ itens, marcadas = [], onClicar, rotulo = 'Gastos por origem', dica = 'Clique para filtrar a tela por esta origem' }) {
   const [ativo, setAtivo] = useState(null);
@@ -696,12 +718,13 @@ export function RoscaOrigem({ itens, marcadas = [], onClicar, rotulo = 'Gastos p
             : [{ key: null, ini: inicio, frac, tom: 1, ultimo: true }];
           return pedacos.map((s) => {
             const len = Math.max(0, s.frac * C - (s.ultimo ? fim : 1.5));
+            if (len <= 0) return null;
             const forte = ativo === it.key && (!parteAtiva || parteAtiva === s.key || !s.key);
+            const d = arcoDaRosca(88, 88, R, forte ? 27 : 21, s.ini * C, len, C);
             return (
-              <circle key={`${it.key}:${s.key ?? ''}`} r={R} cx="88" cy="88" fill="none" stroke={corItem(it)} strokeWidth={forte ? 27 : 21}
-                strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-s.ini * C} transform="rotate(-90 88 88)"
-                className="cursor-pointer transition-[opacity,stroke-width] duration-200 ease-out"
-                style={{ opacity: (apagado(it.key) || (parteAtiva && s.key && parteAtiva !== s.key) ? 0.3 : 1) * s.tom }}
+              // o `d` também no style: assim o arco engrossa animado (a transição de `d` do CSS)
+              <path key={`${it.key}:${s.key ?? ''}`} d={d} fill={corItem(it)} fillRule="evenodd"
+                className="cursor-pointer transition-[opacity,d] duration-200 ease-out" style={{ d: `path("${d}")`, opacity: (apagado(it.key) || (parteAtiva && s.key && parteAtiva !== s.key) ? 0.3 : 1) * s.tom }}
                 onMouseEnter={() => entrar(it.key, s.key)} onClick={() => onClicar?.(it.key)} />
             );
           });
