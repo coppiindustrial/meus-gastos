@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calendario, fator, mesAMes, montarCarteira, posicaoDoAporte } from '../src/lib/carteira.js';
 import {
-  cascataDoPatrimonio, escadaDeLiquidez, ganhoAcimaDoIndice, filtrarCarteira, irPorAliquota, linhaDoTempoVencimentos, reguaDasAliquotas, mesesComMovimento, noPeriodo, opcoesDePeriodo, porInvestimento, proximasQuedas,
+  cascataDoPatrimonio, escadaDeLiquidez, ganhoAcimaDoIndice, filtrarCarteira, irPorAliquota, irSeEsperar, linhaDoTempoVencimentos, reguaDasAliquotas, mesesComMovimento, noPeriodo, opcoesDePeriodo, proximasQuedas,
   textoDoPeriodo, vencimentos,
 } from '../src/lib/patrimonio.js';
 
@@ -121,15 +121,7 @@ test('quando o dinheiro fica livre, o IR por alíquota, as quedas e cada investi
   assert.deepEqual(q.map((x) => x.item.ap.id), ['t2', 'd1', 't1']);
   assert.ok(q.every((x) => x.data > HOJE && x.para < x.de && x.economia > 0));
   assert.ok(!q.some((x) => x.item.inv.tipo === 'lci'));
-  // cada investimento: o peso fecha em 1, o próximo vencimento, a taxa ao ano perto do CDI do ano (~14%)
-  const linhas = porInvestimento(abertos, v.proximos, HOJE);
-  assert.ok(Math.abs(linhas.reduce((s, l) => s + l.peso, 0) - 1) < 1e-9);
-  const t = linhas.find((l) => l.inv.id === 't');
-  assert.deepEqual([t.aportes, t.proximoVencimento], [2, '2026-12-01']);
-  const d = linhas.find((l) => l.inv.id === 'd');
-  assert.ok(d.aoAno > 0.12 && d.aoAno < 0.16, `ao ano: ${d.aoAno}`);
-  assert.equal(linhas.find((l) => l.inv.id === 'l').aoAno, null); // menos de um mês: sem número
-  assert.equal(posicaoDoAporte(aportes[0], cadastro[0], [], cal, HOJE).vale, d.vale);
+  assert.equal(posicaoDoAporte(aportes[0], cadastro[0], [], cal, HOJE).vale, abertos.find((x) => x.ap.id === aportes[0].id).pos.vale);
 });
 
 test('as quedas: o fim do IOF entra como uma queda (a LCI e a LCA, sem IOF, não)', () => {
@@ -148,6 +140,15 @@ test('as quedas: o fim do IOF entra como uma queda (a LCI e a LCA, sem IOF, não
   // o IR por alíquota: o IR e o IOF separados, fechando com a carteira
   const g = irPorAliquota(abertos);
   assert.equal(g.reduce((s, x) => s + x.iof, 0), c.total.iof);
+  // quanto cai se esperar: hoje fecha com a carteira; o IOF some em 30 dias; o imposto nunca sobe
+  const m = irSeEsperar(abertos, HOJE);
+  assert.deepEqual(m.map((x) => x.dias), [0, 30, 91, 182, 365]);
+  assert.equal(m[0].ir, c.total.ir);
+  assert.equal(m[0].iof, c.total.iof);
+  assert.ok(m[0].iof > 0 && m[1].iof === 0);
+  assert.ok(m.every((x, i) => i === 0 || x.total <= m[i - 1].total));
+  // o d2 (de 03/06) passa dos 180 dias em 30 dias: o IR dele vai de 22,5% a 20%
+  assert.ok(m[1].total < m[0].total);
 });
 
 test('o dinheiro que entrou e saiu: só os meses com movimento, a quebra com os vazios e o ano no primeiro de cada um', () => {

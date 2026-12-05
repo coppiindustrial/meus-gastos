@@ -70,17 +70,21 @@ function usarLembrado(chave, validos, padrao) {
 }
 
 // O bloco: o título, o que ele mostra em cinza, o que fica à direita e o ⤢ (no ampliado, sem o título — é o do pop-up — e
-// sem o cartão).
-function Bloco({ titulo, sub, extra, onAmpliar, naModal = false, children }) {
+// sem o cartão). `seletor` ({ abas, valor, onChange }) é o último seletor: o ⤢ entra NO TRILHO DELE (05/12/2026, "um
+// trilho só", como no Patrimônio); sem seletor, o ⤢ num trilho só dele.
+function Bloco({ titulo, sub, extra, seletor, onAmpliar, naModal = false, children }) {
+  const comIcone = onAmpliar && !naModal;
+  const icone = <BotaoIcone rotulo="Ampliar" onClick={onAmpliar}><IcoAmpliar /></BotaoIcone>;
   return (
     <section className={naModal ? 'flex h-full flex-col px-5 pb-5 pt-3' : 'card flex h-full flex-col overflow-hidden p-5'}>
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {!naModal && <span className="text-[13px] font-semibold text-gray-800">{titulo}</span>}
         {sub && <span className="text-[11px] text-gray-400">{sub}</span>}
-        {(extra || (onAmpliar && !naModal)) && (
+        {(extra || seletor || comIcone) && (
           <span className="ml-auto flex shrink-0 items-center gap-2">
             {extra}
-            {onAmpliar && !naModal && <CaixaIcones><BotaoIcone rotulo="Ampliar" onClick={onAmpliar}><IcoAmpliar /></BotaoIcone></CaixaIcones>}
+            {seletor && !comIcone && <Pilulas {...seletor} />}
+            {comIcone && <CaixaIcones altura={26} {...(seletor ?? {})}>{icone}</CaixaIcones>}
           </span>
         )}
       </div>
@@ -281,7 +285,7 @@ export default function Indicadores() {
         return (
           <Bloco titulo="Selic, IPCA e o juro real" naModal={naModal} onAmpliar={ampliar}
             sub={real !== null ? `juro real hoje ≈ ${fracPct(real, 1).replace('+', '')} ao ano` : null}
-            extra={<Pilulas abas={PERIODOS_SELIC} valor={perSelic} onChange={setPerSelic} />}>
+            seletor={{ abas: PERIODOS_SELIC, valor: perSelic, onChange: setPerSelic }}>
             <div className="flex h-full flex-col">
               <div className="min-h-0 flex-1">
                 <GraficoLinhas mensal={false} area={['selic', 'ipca']} faixa={faixa} opSerie={ctrlSelic.opSerie} formatar={(v) => pct(v)}
@@ -341,10 +345,8 @@ export default function Indicadores() {
       case 'ind_moedas':
         return (
           <Bloco titulo="Dólar e euro" naModal={naModal} onAmpliar={ampliar} sub={vivo['USD-BRL'] ? 'PTAX de venda · hoje, o comercial ao vivo' : 'PTAX de venda'}
-            extra={<>
-              <Pilulas abas={[{ key: 'reais', label: 'Em R$' }, { key: 'pct', label: 'Variação %' }]} valor={modoMoeda} onChange={setModoMoeda} />
-              <Pilulas abas={PERIODOS_MOEDA} valor={moeda} onChange={setMoeda} />
-            </>}>
+            extra={<Pilulas abas={[{ key: 'reais', label: 'Em R$' }, { key: 'pct', label: 'Variação %' }]} valor={modoMoeda} onChange={setModoMoeda} />}
+            seletor={{ abas: PERIODOS_MOEDA, valor: moeda, onChange: setMoeda }}>
             <div className="flex h-full flex-col">
               <div className="min-h-0 flex-1">
                 <GraficoLinhas formatar={fmtMoeda} formatarEixo={eixoMoeda} opSerie={ctrlMoedas.opSerie} series={[
@@ -381,7 +383,7 @@ export default function Indicadores() {
         return (
           <Bloco titulo="Sua carteira × CDI × IPCA" naModal={naModal} onAmpliar={carteira.length ? ampliar : undefined}
             sub={cart12 ? `${cart12.meses} ${cart12.meses === 1 ? 'mês' : 'meses'}: ${cart12.doCdi === null ? '—' : `${Math.round(cart12.doCdi * 100)}% do CDI`}${cart12.real === null ? '' : ` · ${fracPct(cart12.real, 2).replace('+', '')} ${cart12.real >= 0 ? 'acima' : 'abaixo'} da inflação`}` : 'o rendimento de cada mês fechado'}
-            extra={carteira.length ? <Pilulas abas={[{ key: 'grafico', label: 'Gráfico' }, { key: 'tabela', label: 'Tabela' }]} valor={vistaCart} onChange={setVistaCart} /> : null}>
+            seletor={carteira.length ? { abas: [{ key: 'grafico', label: 'Gráfico' }, { key: 'tabela', label: 'Tabela' }], valor: vistaCart, onChange: setVistaCart } : null}>
             {carteira.length === 0 ? (
               <p className="rounded-md border border-dashed border-gray-300 px-4 py-5 text-center text-[12.5px] text-gray-500">
                 Aparece a partir do 1º mês fechado da carteira com rendimento: o quanto ela rendeu contra o CDI e acima da inflação.

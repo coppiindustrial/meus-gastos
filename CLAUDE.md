@@ -438,14 +438,15 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   dinheiro — o `base` do `mesAMes` × o índice do mês | `ColunasPct`; a prop é `indice`, NUNCA `ref`, que o React engole;
   EM REAIS, A LINHA VIOLETA DO GANHO ACIMA DO ÍNDICE — 24/11/2026, o mockup "Ganho acima do índice": em cada mês fechado,
   o rendeu − o que o índice daria (`ganhoAcimaDoIndice` em lib/patrimonio.js, testada; o mês em andamento fica fora), e a
-  chave "A linha: No mês | Acumulado" na linha da legenda (`patrimonio_rendeu_linha`); no mês, o eixo da esquerda ganha a
+  chave No mês | Acumulado (`patrimonio_rendeu_linha`) NO CABEÇALHO, ao lado da Em reais | % do mês e do mesmo tamanho
+  (05/12/2026, a pedido: uma em cima e outra embaixo "estava esquisito"; sem o texto "A linha"); no mês, o eixo da esquerda ganha a
   parte negativa (`escalaComPiso`; até meio passo abaixo do zero, só o espaço do ponto, sem marca negativa — 30/11/2026, a
   pedido: um mês R$ 100 abaixo abria o eixo até −R$ 1 mil); no acumulado, o eixo dele à direita com o zero no mesmo lugar; o balão diz os dois),
-  o IR e quando ele cai, VENCIMENTOS (a linha do tempo por mês — já venceu, volta, reaplica, a marca de hoje, clicar filtra
-  — e as abas Próximos | Histórico: o valor do dia, o IR, o líquido e para onde foi; o que venceu há até 30 dias fica PARA
+  o IR e quando ele cai, VENCIMENTOS (a linha do tempo por mês — já venceu, volta, reaplica, a marca de hoje — e, no
+  ampliado, Próximos | Histórico: o valor do dia, o IR, o líquido e para onde foi; o que venceu há até 30 dias fica PARA
   AVALIAR até o "Visto", `inv_aportes.vencimento_visto`, migration 026), o dinheiro que entrou e saiu (barras divergentes; SÓ OS MESES COM MOVIMENTO — 09/11/2026, a opção A do mockup: entre dois distantes a quebra "//" e "N meses sem nada", `mesesComMovimento` em lib/patrimonio.js; a vaga MEDIDA encurta os rótulos no bloco estreito; a saída de até meio passo do eixo ganha só o espaço dela embaixo do zero, sem marca negativa — 18/11/2026: R$ 700 abriam o eixo até −R$ 50 mil),
-  quando o dinheiro fica livre (o % é do último degrau) e cada investimento (a tabela que ordena, com a taxa ao ano
-  equivalente). Contas em `lib/patrimonio.js` (testada em `test/patrimonio.test.js`), desenho em
+  e quando o dinheiro fica livre (o % é do último degrau). O "Cada investimento" SAIU (05/12/2026, a pedido: "não preciso
+  dele"; a disposição salva com ele o perde sozinha). Contas em `lib/patrimonio.js` (testada em `test/patrimonio.test.js`), desenho em
   `components/patrimonio/BlocosPatrimonio.jsx` e `GraficoPatrimonio.jsx`. O FILTRO refaz a carteira e o mês a mês só com os
   investimentos que passam. No celular, os blocos em ordem fixa (`BLOCOS_MOVEL`), sem o grid.
   O PASSADO PELA CONTA (`mesAMes`): o "já estava aplicado" com a data do depósito entra no mês do depósito, com o aplicado,
@@ -461,21 +462,25 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   a data em cima e o QUANDO embaixo ("o próximo · em 8 dias" só quando há mais de um vencimento; âmbar com o ponto até 45
   dias; "em N meses" depois; "· reaplica" no aporte que reaplica — a coluna tem 149px úteis), e "resgate diário" é texto
   quieto com o ícone (`ResgateDiario`).
-- O IR, OS VENCIMENTOS E CADA INVESTIMENTO NO PATRIMÔNIO (05/12/2026, a opção A do mockup "Patrimônio · IR, vencimentos e
-  cada investimento", a pedido: o "Ver os investimentos →" seco não era do app): no canto de cada bloco, O GRUPO DE ÍCONES DO
-  DRE (`CaixaIcones`/`BotaoIcone` em `BlocosPatrimonio.jsx`: ↗ abrir na Renda fixa · ⬇ CSV · ⤢ ampliar; ⇕ no Cada
-  investimento). As listas ROLAM DENTRO do bloco (a caixa abraça o conteúdo, sem `flex-1`), cabeçalho e Total presos; o
-  "Ver todos / Mostrar menos" saiu. No HOVER DA LINHA, o ↗ (`AcaoNaLinha`) abre o aporte ou o investimento na Renda fixa:
-  `/investimentos?inv=&aporte=` — a tela lê, vai à aba Carteira e tira do endereço; a `TabelaCarteira` recebe o `realce`,
-  abre a instituição e o investimento, rola até a linha e a acende por 3 s. VENCIMENTOS: a tabela (`TabelaVencimentos`)
-  com o "Quando" (ponto âmbar até 45 dias) e o Total ("N voltam · M reaplicam"); o ⤢ é o `AmpliadoVencimentos` (as abas,
-  a busca e o ano, só com mais de um). O IR: "Onde está, pela alíquota" em barras, e AS PRÓXIMAS QUEDAS com a data num
-  quadradinho, a alíquota de → para nas cores dela (ou "o IOF zera") e a pílula verde do imposto a menos; o ⤢ abre A RÉGUA
-  DAS ALÍQUOTAS (`AmpliadoRegua`: cada aporte de hoje a 12 meses, a cor é a alíquota se resgatasse naquele dia, o
-  reaplicado hachurado recomeçando em 22,5% — `.regua-reaplicado` —, a marca âmbar do fim do IOF; contas em
-  `reguaDasAliquotas`, lib/patrimonio.js, testada). CADA INVESTIMENTO é uma tabela AGRUPADA PELA INSTITUIÇÃO como a carteira
-  (a faixa com a barra da cor e os subtotais; recolhe animado, `patrimonio_inv_fechadas`; ordenar vale dentro de cada
-  instituição; mínimo 1120px, o nome com ~210px).
+- O IR E OS VENCIMENTOS NO PATRIMÔNIO (05/12/2026, os mockups "Patrimônio · IR, vencimentos e cada investimento" e,
+  depois, "Patrimônio · IR, vencimentos e o cabeçalho dos blocos", a pedido: as listas só no ampliado).
+  O CABEÇALHO É UM TRILHO SÓ (a opção A): o seletor e os ícones na MESMA pílula, separados por um fio — `CaixaIcones`
+  (`BlocosPatrimonio.jsx`; com `abas`/`valor`/`onChange` é a `AbasPilula` com o `depois`; sem, a casca só com os ícones) e
+  `BotaoIcone` (acende no hover como um segmento): ↗ abrir na Renda fixa · ⤢ ampliar. Também nos Indicadores (o `seletor`
+  do `Bloco`: o ⤢ entra no trilho do último seletor; altura 26). SEM EXPORTAR no bloco (a pedido); o CSV fica no ampliado.
+  O IR (a opção B, "quanto cai se esperar"): o IR de hoje grande (e o IOF), UMA BARRA com onde está o dinheiro pela
+  alíquota (a legenda acende junto), as COLUNAS do imposto se resgatasse hoje / em 30 dias / 3 / 6 meses / 1 ano sobre o que
+  JÁ rendeu (`irSeEsperar` em lib/patrimonio.js, testada: a alíquota e o IOF pela idade no marco; a cor é a alíquota com
+  mais dinheiro no marco, `principal`; o balão diz quantas quedas até lá) e "Esperando 1 ano, R$ X a menos". O ⤢ é o
+  `AmpliadoIR`: AS QUEDAS (todas, `proximasQuedas(…, Infinity)`, com o fim do IOF; o que cai, o imposto a menos, faltam) e
+  A RÉGUA DAS ALÍQUOTAS (`useRegua`: cada aporte de hoje a 12 meses, a cor é a alíquota se resgatasse naquele dia, o
+  reaplicado hachurado recomeçando em 22,5% — `.regua-reaplicado` —, a marca âmbar do fim do IOF; `reguaDasAliquotas`).
+  OS VENCIMENTOS (a opção B): à esquerda TRÊS NÚMEROS (em 30 dias, em 90 dias — pelo valor do dia, quantos e quantos
+  reaplicam — e o próximo), à direita a LINHA DO TEMPO; a tabela e o histórico só no `AmpliadoVencimentos` (as abas, a busca,
+  o ano e o MÊS): clicar num mês o abre já nele (a pílula "só <mês> ✕"), e o "N para avaliar" abre o Histórico. Na tabela do
+  ampliado, o ↗ da linha (`AcaoNaLinha`) abre o aporte na Renda fixa: `/investimentos?inv=&aporte=` — a tela lê, vai à aba
+  Carteira e tira do endereço; a `TabelaCarteira` recebe o `realce`, abre a instituição e o investimento, rola até a linha e
+  a acende por 3 s. O bloco passou de 15 para 9 linhas da grade.
 - O EXTRATO do Nubank: RDB e "dinheiro guardado" voltam a ficar só como "Fora: investimento" (não viram aporte).
 
 ## Renda variável (13/11/2026, o mockup "Renda variável", tabela A)
@@ -538,7 +543,7 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   dos FIIs; as colunas empilhadas por ativo, o anunciado hachurado, ou a tabela ativo × mês; `patrimonio_proventos`). O
   escopo do grid virou `patrimonio_v2` (a disposição salva ganha o bloco embaixo, ligado). A rosca tem a aba "Classe"
   (clicar filtra a classe). O livre soma a renda variável (vende no pregão). Os filtros de instituição, tipo e investimento
-  são da renda fixa: com um deles, a variável sai. O IR, os vencimentos e cada investimento seguem só a renda fixa.
+  são da renda fixa: com um deles, a variável sai. O IR e os vencimentos seguem só a renda fixa.
 - O GRÁFICO DO ATIVO (13/11/2026, o mockup "O gráfico do ativo", AS DUAS ABAS a pedido): `components/rendaVariavel/PainelAtivo.jsx`,
   o painel dos ampliados (1280px/90vh, tela cheia), aberto por TRÊS PORTAS da carteira (`onGrafico` da tabela): o TICKER
   (sublinha no hover), a CURVINHA DO MÊS ao lado da cotação (os fechamentos de 31 dias) e o ícone do gráfico nas ações da
@@ -665,7 +670,7 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   `components/indicadores/GraficosIndicadores.jsx` (`GraficoLinhas`, `ColunasMes`: SVG na largura MEDIDA, o balão do app).
 - NO JEITO DO APP (05/12/2026, o mesmo mockup, a pedido: os gráficos "destoavam do resto do app"): a LEGENDA É CONTROLE em
   todo bloco (`LegendaSeries` + `useDestaqueSeries`: o hover acende, o clique fixa; os gráficos recebem `opSerie`), o hover
-  das colunas deixa as outras a 40%, e no canto de cada bloco SÓ O ⤢ (o pop-up com o mesmo bloco; SEM CSV nos gráficos, a
+  das colunas deixa as outras a 40%, e no canto de cada bloco SÓ O ⤢ (no trilho do seletor, quando há; o pop-up com o mesmo bloco; SEM CSV nos gráficos, a
   pedido; `CaixaIcones`/`BotaoIcone` exportados de `BlocosPatrimonio.jsx`). A SELIC com o período 2 · 5 · 10 anos
   (`indicadores_selic_periodo`; o SGS diário aceita até 10 anos) e a FAIXA DA META DE INFLAÇÃO em degraus por ano
   (`metaDeInflacao`/`faixaDaMeta`: 4,5 ± 2 até 2016 … 3 ± 1,5 desde 2024); as MOEDAS com 30 dias · 12 meses · 5 anos e "Em

@@ -3,7 +3,7 @@
 // da tela, o período dos gráficos de meses, os VENCIMENTOS (os próximos, pela conta, e o HISTÓRICO, com o que aconteceu),
 // a linha do tempo deles, quando o dinheiro fica livre, o IR por alíquota e as próximas quedas, e cada investimento.
 // Valores em centavos; datas 'AAAA-MM-DD'; competência 'AAAA-MM'.
-import { FAIXAS_IR, aliquotaIOF, calendario, chaveDoTipo, diasEntre, fimDoIOF, impostos, maisDias, noVencimento, posicaoDoAporte, proximaQueda, sugerirVencimento } from './carteira.js';
+import { FAIXAS_IR, aliquotaIOF, aliquotaIR, calendario, chaveDoTipo, diasEntre, fimDoIOF, impostos, maisDias, noVencimento, posicaoDoAporte, proximaQueda, sugerirVencimento } from './carteira.js';
 import { addMeses, competenciaCurta } from './format.js';
 
 const compDe = (iso) => iso.slice(0, 7);
@@ -156,6 +156,33 @@ export function reguaDasAliquotas(abertos, hoje, dias = 365) {
   return { de: hoje, ate: fim, linhas };
 }
 
+// QUANTO CAI SE ESPERAR (05/12/2026, a opção B do mockup "O IR e quando ele cai", a pedido): o imposto (o IR + o IOF) se
+// resgatasse tudo em cada marco — hoje, em 30 dias, 3 meses, 6 meses e 1 ano —, sobre o que JÁ rendeu (o que ainda vai
+// render não entra: a pergunta é quanto o imposto de hoje encolhe esperando). A alíquota e o IOF pela idade do aporte no
+// marco; o sem data fica nos 22,5% (o app o conta pelo maior) e o isento em zero. O aporte que vence antes do marco conta
+// como se seguisse (o IR dele é pago no vencimento; o reaplicado recomeça, e isso é a régua do ampliado que mostra).
+// Devolve [{ rotulo, dias, data, ir, iof, total, principal }] (`principal`: a alíquota com mais dinheiro no marco, a cor da
+// coluna); o 1º (0 dias) fecha com o IR e o IOF da carteira.
+export const MARCOS_IR = [['hoje', 0], ['30 dias', 30], ['3 meses', 91], ['6 meses', 182], ['1 ano', 365]];
+export function irSeEsperar(abertos, hoje, marcos = MARCOS_IR) {
+  return marcos.map(([rotulo, dias]) => {
+    let ir = 0; let iof = 0;
+    const peso = new Map();
+    abertos.forEach((x) => {
+      const p = x.pos;
+      const idade = p.semData || p.idade === null ? null : p.idade + dias;
+      const aliq = !p.aliquota ? 0 : idade === null ? p.aliquota : aliquotaIR(idade);
+      if (aliq) peso.set(aliq, (peso.get(aliq) ?? 0) + p.vale);
+      const ganho = Math.max(0, p.rendeu);
+      if (!ganho) return;
+      const t = impostos(ganho, p.livreDeIOF ? null : idade, aliq);
+      ir += t.ir; iof += t.iof;
+    });
+    const principal = [...peso.entries()].reduce((m, e) => (!m || e[1] > m[1] ? e : m), null)?.[0] ?? 0;
+    return { rotulo, dias, data: maisDias(hoje, dias), ir, iof, total: ir + iof, principal };
+  });
+}
+
 // AS PRÓXIMAS QUEDAS DO IMPOSTO: cada aporte que ainda vai para uma alíquota menor, na data em que cai, com quanto de
 // imposto isso tira sobre o que JÁ rendeu (a economia cresce até a data). O isento, o sem data e o que não rendeu ficam de
 // fora. O FIM DO IOF (09/11/2026, a pedido) também é uma queda (`tipo` 'iof': `de` = o IOF de hoje, `para` 0), a do 30º dia,
@@ -175,29 +202,6 @@ export function proximasQuedas(abertos, hoje, n = 6) {
     .filter(Boolean)
     .sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : b.economia - a.economia))
     .slice(0, n);
-}
-
-// ------------------------------------------------------------ cada investimento
-// UMA LINHA POR INVESTIMENTO: os aportes abertos somados, o peso no total, o próximo vencimento e quanto rende AO ANO
-// (a taxa equivalente: o vale ÷ o aplicado, pela idade média do dinheiro — o aplicado de cada aporte pesando a idade dele;
-// abaixo de um mês, sem número).
-export function porInvestimento(abertos, proximos, hoje) {
-  const total = abertos.reduce((s, x) => s + x.pos.vale, 0);
-  const m = new Map();
-  abertos.forEach((x) => {
-    const g = m.get(x.inv.id) ?? { inv: x.inv, aportes: 0, aplicado: 0, vale: 0, rendeu: 0, ir: 0, idadePeso: 0 };
-    g.aportes += 1; g.aplicado += x.pos.aplicado; g.vale += x.pos.vale; g.rendeu += x.pos.rendeu; g.ir += x.pos.ir + x.pos.iof;
-    g.idadePeso += x.pos.aplicado * Math.max(0, diasEntre(x.pos.partida.desdeIR ?? x.pos.partida.data, hoje));
-    m.set(x.inv.id, g);
-  });
-  return [...m.values()].map((g) => {
-    const anos = g.aplicado > 0 ? g.idadePeso / g.aplicado / 365 : 0;
-    const prox = proximos.find((p) => p.item.inv.id === g.inv.id);
-    return {
-      ...g, peso: total ? g.vale / total : 0, proximoVencimento: prox?.data ?? null,
-      aoAno: anos >= 1 / 12 && g.aplicado > 0 ? (g.vale / g.aplicado) ** (1 / anos) - 1 : null,
-    };
-  });
 }
 
 // ------------------------------------------------------------ o dinheiro que entrou e saiu

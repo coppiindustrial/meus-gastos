@@ -25,7 +25,7 @@ const Caixa = ({ children }) => (
 // deitadas e a tabela.
 const IGUAL_A = {
   pt_kpis: 'vg_kpis', pt_agora: 'vg_agora', pt_evolucao: 'vg_meses', pt_rendeu: 'vg_meses', pt_entrou: 'vg_saldo',
-  pt_onde: 'vg_origem', pt_ir: 'vg_grupos', pt_livre: 'vg_grupos', pt_vencimentos: 'vg_meses', pt_investimentos: 'vg_tabela',
+  pt_onde: 'vg_origem', pt_ir: 'vg_grupos', pt_livre: 'vg_grupos', pt_vencimentos: 'vg_meses',
   ind_kpis: 'vg_kpis',
   // o ACOMPANHAMENTO (25/11/2026): os índices são os números; a tabela de cotações, a tabela
   ac_indices: 'vg_kpis', ac_tabela: 'vg_tabela',

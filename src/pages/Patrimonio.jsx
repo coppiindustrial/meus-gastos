@@ -17,7 +17,7 @@ import BlocoProventos from '../components/rendaVariavel/BlocoProventos.jsx';
 import useRendaVariavel from '../components/rendaVariavel/useRendaVariavel.js';
 import { CLASSES as CLASSES_RV, classeDoTipo, competenciasEntre, mesAMesRV, noFormatoDoPatrimonio, somarMeses } from '../lib/rendaVariavel.js';
 import {
-  AgoraPatrimonio, BlocoIR, BlocoLiquidez, BlocoVencimentos, EntrouSaiu, TabelaInvestimentos, TituloBloco,
+  AgoraPatrimonio, BlocoIR, BlocoLiquidez, BlocoVencimentos, EntrouSaiu, TituloBloco,
 } from '../components/patrimonio/BlocosPatrimonio.jsx';
 import { CORES_INSTITUICAO } from '../components/patrimonio/TabelaCarteira.jsx';
 import useCarteira from '../components/patrimonio/useCarteira.js';
@@ -27,7 +27,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { marcarVencimentoVisto } from '../api/carteira.js';
 import { chaveDoTipo, mesAMes, montarCarteira, nomeDoTipoDe, rotuloTaxa } from '../lib/carteira.js';
 import {
-  escadaDeLiquidez, filtrarCarteira, irPorAliquota, linhaDoTempoVencimentos, noPeriodo, opcoesDePeriodo, porInvestimento, proximasQuedas,
+  escadaDeLiquidez, filtrarCarteira, irPorAliquota, linhaDoTempoVencimentos, noPeriodo, opcoesDePeriodo, proximasQuedas,
   textoDoPeriodo, vencimentos,
 } from '../lib/patrimonio.js';
 import { brlCurto, formatBRL } from '../lib/dinheiro.js';
@@ -82,17 +82,16 @@ const CATALOGO = [
   { id: 'pt_evolucao', titulo: 'Evolução do patrimônio', area: 'pt_graficos', x: 0, y: 6, w: 8, h: 10, minH: 7, minPx: 420 },
   { id: 'pt_onde', titulo: 'Onde está o dinheiro', area: 'pt_graficos', x: 8, y: 6, w: 4, h: 10, minH: 7, minPx: 300 },
   { id: 'pt_rendeu', titulo: 'Quanto rendeu em cada mês', area: 'pt_graficos', x: 0, y: 16, w: 8, h: 10, minH: 7, minPx: 420 },
-  { id: 'pt_ir', titulo: 'O IR e quando ele cai', area: 'pt_graficos', x: 8, y: 16, w: 4, h: 10, minH: 6, minPx: 300 },
-  { id: 'pt_vencimentos', titulo: 'Vencimentos', area: 'pt_listas', x: 0, y: 26, w: 12, h: 15, minH: 9, minPx: 560 },
+  { id: 'pt_ir', titulo: 'O IR e quando ele cai', area: 'pt_graficos', x: 8, y: 16, w: 4, h: 10, minH: 8, minPx: 300 },
+  { id: 'pt_vencimentos', titulo: 'Vencimentos', area: 'pt_listas', x: 0, y: 26, w: 12, h: 9, minH: 8, minPx: 560 },
   { id: 'pt_entrou', titulo: 'O dinheiro que entrou e saiu', area: 'pt_graficos', x: 0, y: 41, w: 6, h: 9, minH: 6, minPx: 360 },
   { id: 'pt_livre', titulo: 'Quando o dinheiro fica livre', area: 'pt_graficos', x: 6, y: 41, w: 6, h: 9, minH: 6, minPx: 320 },
-  { id: 'pt_investimentos', titulo: 'Cada investimento', area: 'pt_listas', x: 0, y: 50, w: 12, h: 11, minH: 6, minPx: 560 },
   { id: 'pt_proventos', titulo: 'Proventos', area: 'pt_graficos', x: 0, y: 61, w: 12, h: 12, minH: 8, minPx: 420 },
 ];
 // NO CELULAR (só de ler, como a Visão geral): sem o grid, os blocos numa ordem fixa, cada um na altura que serve à tela
 // estreita (`null` = a do conteúdo).
 const BLOCOS_MOVEL = [
-  ['pt_agora', null], ['pt_kpis', null], ['pt_evolucao', 300], ['pt_rendeu', 300], ['pt_onde', 360], ['pt_vencimentos', 560],
+  ['pt_agora', null], ['pt_kpis', null], ['pt_evolucao', 300], ['pt_rendeu', 300], ['pt_onde', 360], ['pt_vencimentos', null],
   ['pt_proventos', null], ['pt_ir', null], ['pt_livre', null], ['pt_entrou', 280],
 ];
 
@@ -118,7 +117,6 @@ export default function Patrimonio() {
   const [modoEvo, setModoEvoEstado] = useState(() => (lsGet(LS_EVOLUCAO) === 'ano' ? 'ano' : 'mes'));
   const setModoEvo = (v) => { setModoEvoEstado(v); lsSet(LS_EVOLUCAO, v); };
   const [ondePor, setOndePor] = useState('classe');
-  const [vencAba, setVencAba] = useState('prox');
   // O OLHO (o da Visão geral): fechado, todo valor vira "•••"; para mostrar de novo os blocos remontam (`versao`).
   const [oculto, setOcultoEstado] = useState(() => lsGet(LS_OCULTAR) === 'sim');
   const [versao, setVersao] = useState(0);
@@ -285,24 +283,21 @@ export default function Patrimonio() {
           <section className="card flex flex-col overflow-hidden p-5">
             <TituloBloco titulo="Quanto rendeu em cada mês"
               sub={forma === 'pct' ? `o % do mês${indice ? ` contra o ${refRotulo}` : ''} · ${textoPer}` : `em reais${indice ? `, contra o que o ${refRotulo} daria no mesmo dinheiro` : ''} · ${textoPer}`}
-              extra={<AbasPilula abas={[{ key: 'reais', label: 'Em reais' }, { key: 'pct', label: '% do mês' }]} valor={forma} onChange={setForma} variante="claro" altura={30} folga={2} />} />
+              extra={<>
+                {/* OS DOIS SELETORES LADO A LADO (05/12/2026, a pedido: um em cima e outro embaixo "estava esquisito"), do mesmo
+                    tamanho; o da linha do ganho só em reais e com um índice */}
+                {indice && forma === 'reais' && <AbasPilula abas={[{ key: 'mes', label: 'No mês' }, { key: 'acum', label: 'Acumulado' }]} valor={linhaGanho} onChange={setLinhaGanho} variante="claro" altura={30} folga={2} />}
+                <AbasPilula abas={[{ key: 'reais', label: 'Em reais' }, { key: 'pct', label: '% do mês' }]} valor={forma} onChange={setForma} variante="claro" altura={30} folga={2} />
+              </>} />
             <div className="min-h-0 flex-1">
               {forma === 'pct' ? <ColunasPct meses={mesesRendeu} indice={indice ?? null} refRotulo={refRotulo} ctrl={ctrlRendeu} auto />
                 : <ColunasRendeu meses={mesesRendeu} indice={indice} refRotulo={refRotulo} ctrl={ctrlRendeu} auto linha={linhaGanho} />}
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-gray-100 pt-2.5">
-              <LegendaSeries ctrl={ctrlRendeu} borda={false} className="" series={[
+            <LegendaSeries ctrl={ctrlRendeu} series={[
                 { key: 'rendeu', rotulo: forma === 'pct' ? 'Rendeu no mês (%)' : 'Rendeu no mês', cor: COR_ENTRADAS },
                 ...(indice ? [{ key: 'ref', rotulo: forma === 'pct' ? `${refRotulo} do mês` : `O que o ${refRotulo} daria`, cor: COR_CDI, forma: 'tracejado' }] : []),
                 ...(indice && forma === 'reais' ? [{ key: 'acima', rotulo: `Acima do ${refRotulo}${linhaGanho === 'acum' ? ' (acumulado)' : ''}`, cor: COR_ACIMA, forma: 'linha' }] : []),
-              ]} />
-              {indice && forma === 'reais' && (
-                <div className="ml-auto flex items-center gap-2">
-                  <span className="text-[11px] text-gray-500">A linha:</span>
-                  <AbasPilula abas={[{ key: 'mes', label: 'No mês' }, { key: 'acum', label: 'Acumulado' }]} valor={linhaGanho} onChange={setLinhaGanho} variante="claro" altura={26} folga={2} />
-                </div>
-              )}
-            </div>
+            ]} />
           </section>
         );
       case 'pt_onde':
@@ -323,9 +318,9 @@ export default function Patrimonio() {
             </div>
           </section>
         );
-      case 'pt_ir': return <BlocoIR grupos={irPorAliquota(abertos)} quedas={quedas} total={t.vale} irTotal={t.ir} iofTotal={t.iof} abertos={abertos} hoje={hoje} cores={cores} />;
+      case 'pt_ir': return <BlocoIR grupos={irPorAliquota(abertos)} total={t.vale} irTotal={t.ir} iofTotal={t.iof} abertos={abertos} hoje={hoje} cores={cores} />;
       case 'pt_vencimentos':
-        return <BlocoVencimentos venc={venc} linha={linha} aba={vencAba} onAba={setVencAba} cores={cores} comVisto={comVisto} onVisto={marcarVisto} onInvestimentos={movel ? undefined : ir} onAbrir={movel ? undefined : abrirAporte} />;
+        return <BlocoVencimentos venc={venc} linha={linha} cores={cores} comVisto={comVisto} onVisto={marcarVisto} onInvestimentos={movel ? undefined : ir} onAbrir={movel ? undefined : abrirAporte} />;
       case 'pt_entrou':
         return (
           <section className="card flex flex-col overflow-hidden p-5">
@@ -337,7 +332,6 @@ export default function Patrimonio() {
       case 'pt_livre': return <BlocoLiquidez degraus={degraus} />;
       case 'pt_proventos':
         return <BlocoProventos posicoes={rv.carteira?.posicoes ?? []} comps={mesesP.map((m) => m.competencia)} hoje={hoje} textoPer={textoPer} />;
-      case 'pt_investimentos': return <TabelaInvestimentos linhas={porInvestimento(abertos, venc.proximos, hoje)} cores={cores} onInvestimentos={movel ? undefined : ir} onAbrir={movel ? undefined : abrirInvestimento} />;
       default: return null;
     }
   };

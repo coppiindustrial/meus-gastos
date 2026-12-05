@@ -2,9 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import AbasPilula from '../AbasPilula.jsx';
 import Modal from '../Modal.jsx';
 import Tooltip from '../Tooltip.jsx';
-import { Seta } from '../PecasCadastro.jsx';
 import { BuscaFaixa } from '../filtros/Segmentos.jsx';
-import { IconAbrir, IconExpandirTudo, IconMaximize, IconMinimize } from '../icons.jsx';
+import { IconAbrir, IconMaximize, IconMinimize } from '../icons.jsx';
 import { Etiqueta } from '../Comuns.jsx';
 import BalaoGrafico, { useBalao } from '../graficos/BalaoGrafico.jsx';
 import { CALHA_ESQ, GradeEsq, ReguaMeses, formatoRotulo, posRotulo } from '../graficos/GraficosVisao.jsx';
@@ -17,10 +16,8 @@ import { varCor } from '../../lib/varCor.js';
 import { brlCurto, formatBRL } from '../../lib/dinheiro.js';
 import { addMeses, formatDate, nomeCompetencia } from '../../lib/format.js';
 import { diasEntre, maisDias, pagaIR, rotuloTaxa } from '../../lib/carteira.js';
-import { mesesComMovimento, reguaDasAliquotas } from '../../lib/patrimonio.js';
+import { irSeEsperar, mesesComMovimento, proximasQuedas, reguaDasAliquotas } from '../../lib/patrimonio.js';
 import { exportCsv } from '../../lib/exportCsv.js';
-import useLinhasAnimadas, { atributosLinha } from '../../lib/useLinhasAnimadas.js';
-import { lsGet, lsSet } from '../../lib/storage.js';
 import { useNoCelular } from '../../lib/celular.js';
 
 // OS BLOCOS DO PATRIMÔNIO (09/11/2026, o mockup "Patrimônio · o grid de widgets"), no chrome da Visão geral: o card `p-5`,
@@ -112,23 +109,21 @@ export function AgoraPatrimonio({ historico, proximos, quedas, onHistorico, onPr
 }
 
 // ------------------------------------------------------------ o canto dos blocos
-// O GRUPO DO DRE NO CANTO (05/12/2026, a opção A do mockup "Patrimônio · IR, vencimentos e cada investimento", a pedido: os
-// links soltos "Ver os investimentos →" e "Ver todos (25)" não combinavam com o app nem com o Gestor): os ícones numa caixa
-// só, o nome no tooltip — ↗ abrir na Renda fixa · ⬇ CSV · ⤢ o ampliado · ⇕ abrir ou recolher —, como o Grupo × mês. A lista
-// rola por dentro com o cabeçalho e o TOTAL presos, e a ação da linha (o ↗ do aporte) aparece no hover.
-const BTN = 'flex h-7 w-[30px] items-center justify-center text-gray-600 transition-colors hover:bg-gray-50 active:bg-gray-200';
-export const CaixaIcones = ({ children }) => (
-  <span className="inline-flex shrink-0 overflow-hidden rounded-md border border-gray-300 bg-white [&>*+*]:border-l [&>*+*]:border-gray-200">{children}</span>
-);
+// O CABEÇALHO DOS BLOCOS É UM TRILHO SÓ (05/12/2026, a opção A do mockup "Patrimônio · IR, vencimentos e o cabeçalho
+// dos blocos", a pedido: a caixa de ícones com borda própria destoava da pílula "Próximos | Histórico" ao lado): o seletor
+// e os ícones moram na MESMA pílula (a casca da `AbasPilula` e do `Trilho` dos filtros), separados por um fio, e o ícone
+// acende no hover como um segmento. Sem seletor, a pílula só com os ícones. `abas`/`valor`/`onChange` = o seletor;
+// `altura` = a do trilho (30 no Patrimônio, 26 nos Indicadores). O nome de cada ícone no tooltip — ↗ abrir na Renda fixa ·
+// ⤢ o ampliado. SEM EXPORTAR no bloco (a pedido; o CSV fica no ampliado).
+const BTN = 'relative z-10 flex w-[28px] shrink-0 items-center justify-center rounded-[5px] text-gray-500 transition-colors hover:bg-realce hover:text-gray-900';
+export function CaixaIcones({ children, abas, valor, onChange, altura = 30, lembrar }) {
+  if (abas) return <AbasPilula abas={abas} valor={valor} onChange={onChange} variante="claro" altura={altura} folga={2} lembrar={lembrar} depois={children} />;
+  return <span className="inline-flex shrink-0 gap-0.5 rounded-[7px] border border-gray-300 bg-hx-f6f7f8" style={{ height: altura, padding: 2 }}>{children}</span>;
+}
 export const BotaoIcone = ({ rotulo, onClick, children }) => (
   <Tooltip label={rotulo}>
     <button type="button" aria-label={rotulo} onClick={onClick} className={BTN}>{children}</button>
   </Tooltip>
-);
-const IcoBaixar = () => (
-  <svg viewBox="0 0 24 24" className="h-[14px] w-[14px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 4v10M7.5 9.5 12 14l4.5-4.5" /><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-  </svg>
 );
 export const IcoAmpliar = () => (
   <svg viewBox="0 0 24 24" className="h-[14px] w-[14px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -264,138 +259,156 @@ function exportarVencimentos(lista, aba) {
     { key: 'destino', label: hist ? 'Para onde foi' : 'O que acontece', map: (v) => ((hist ? v.seguinte : v.reaplica) ? 'reaplica' : 'volta para a conta') },
   ]);
 }
-// O AMPLIADO DOS VENCIMENTOS: as duas abas, a busca e o ano, todos os vencimentos.
-function AmpliadoVencimentos({ venc, aba: abaInicial, cores, comVisto, onVisto, onAbrir, onClose }) {
+// O AMPLIADO DOS VENCIMENTOS: as duas abas, a busca, o ano e o MÊS (o clique na linha do tempo do bloco abre já nele;
+// a pílula "só <mês> ✕" o tira), todos os vencimentos.
+function AmpliadoVencimentos({ venc, aba: abaInicial, mes: mesInicial = null, cores, comVisto, onVisto, onAbrir, onClose }) {
   const [aba, setAba] = useState(abaInicial);
   const [busca, setBusca] = useState('');
   const [ano, setAno] = useState('todos');
+  const [mes, setMes] = useState(mesInicial);
   const naAba = aba === 'hist' ? venc.historico : venc.proximos;
   const anos = [...new Set(naAba.map((v) => v.data.slice(0, 4)))].sort();
   const anoValido = anos.includes(ano) ? ano : 'todos';
   const termo = semAcento(busca.trim());
-  const lista = naAba.filter((v) => (anoValido === 'todos' || v.data.startsWith(anoValido))
+  const lista = naAba.filter((v) => (anoValido === 'todos' || v.data.startsWith(anoValido)) && (!mes || v.data.slice(0, 7) === mes)
     && (!termo || semAcento(`${v.item.inv.nome} ${v.item.inv.instituicao}`).includes(termo)));
   const topo = (
     <>
       <AbasPilula abas={[{ key: 'prox', label: 'Próximos', qtd: venc.proximos.length }, { key: 'hist', label: 'Histórico', qtd: venc.historico.length }]}
         valor={aba} onChange={setAba} variante="claro" altura={30} folga={2} />
       <BuscaFaixa className="w-[240px]" placeholder="Buscar investimento ou instituição" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      {anos.length > 1 && <AbasPilula abas={[{ key: 'todos', label: 'Todos' }, ...anos.map((a) => ({ key: a, label: a }))]} valor={anoValido} onChange={setAno} variante="claro" altura={30} folga={2} />}
+      {anos.length > 1 && !mes && <AbasPilula abas={[{ key: 'todos', label: 'Todos' }, ...anos.map((a) => ({ key: a, label: a }))]} valor={anoValido} onChange={setAno} variante="claro" altura={30} folga={2} />}
+      {mes && (
+        <button type="button" onClick={() => setMes(null)} className={PILULA} style={{ background: ESTADO.bg, color: ESTADO.cor }}>
+          só {nomeCompetencia(mes).toLowerCase()} ✕
+        </button>
+      )}
     </>
   );
   return (
-    <Ampliado titulo="Vencimentos" subtitulo={aba === 'hist' ? 'o que venceu, o IR que o banco tirou e para onde foi o dinheiro' : 'o valor no dia é a conta pelo CDI de hoje'}
+    <Ampliado titulo="Vencimentos" subtitulo={aba === 'hist' ? 'o que venceu, o IR que o banco tirou e para onde foi o dinheiro' : 'o valor no dia é a conta pelo CDI de hoje; no dia, volta para a conta ou reaplica (o cadastro diz)'}
       topo={topo} onClose={onClose} onExportar={() => exportarVencimentos(lista, aba)}>
-      {lista.length ? <TabelaVencimentos lista={lista} aba={aba} cores={cores} comVisto={comVisto} onVisto={onVisto} onAbrir={onAbrir} />
-        : <p className="py-10 text-center text-[13px] text-gray-500">{termo || anoValido !== 'todos' ? 'Nada com esse filtro.' : 'Nenhum vencimento aqui.'}</p>}
+      {aba === 'hist' && !venc.historico.length ? (
+        <p className="px-4 py-10 text-center text-[13px] text-gray-500">
+          Nada venceu ainda.{venc.proximos[0] ? ` O primeiro é em ${formatDate(venc.proximos[0].data)} (${venc.proximos[0].item.inv.nome}).` : ''} Quando vencer, ele aparece aqui com o que aconteceu, e fica "para avaliar" por 30 dias.
+        </p>
+      ) : lista.length ? <TabelaVencimentos lista={lista} aba={aba} cores={cores} comVisto={comVisto} onVisto={onVisto} onAbrir={onAbrir} />
+        : <p className="py-10 text-center text-[13px] text-gray-500">{termo || anoValido !== 'todos' || mes ? 'Nada com esse filtro.' : 'Nenhum vencimento aqui.'}</p>}
     </Ampliado>
   );
 }
 
-export function BlocoVencimentos({ venc, linha, aba, onAba, cores, comVisto, onVisto, onInvestimentos, onAbrir }) {
+// O BLOCO (05/12/2026, a opção B do mockup "Vencimentos", a pedido: "mostre a lista só quando ampliado"): à esquerda TRÊS
+// NÚMEROS — o que vence em 30 dias, em 90 dias (pelo valor do dia; quantos e quantos reaplicam) e o próximo —, à direita a
+// LINHA DO TEMPO. A tabela e o histórico só no ampliado (⤢): clicar num mês o abre já nele; o "N para avaliar" abre o
+// Histórico.
+const Numero = ({ rotulo, valor, nota, grande = true }) => (
+  <div className="min-w-0 rounded-[9px] border border-gray-200 px-3 py-2.5">
+    <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.05em] text-gray-500">{rotulo}</div>
+    <div className={`mt-0.5 truncate font-bold tabular-nums text-gray-900 ${grande ? 'text-[18px]' : 'text-[14.5px]'}`}>{valor}</div>
+    {nota && <div className="truncate text-[11px] text-gray-500">{nota}</div>}
+  </div>
+);
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+export function BlocoVencimentos({ venc, linha, cores, comVisto, onVisto, onInvestimentos, onAbrir }) {
   const balao = useBalao(250, 120);
   const ctrl = useDestaqueSeries();
-  const [mes, setMes] = useState(null);
-  const [ampliado, setAmpliado] = useState(false);
+  const [ampliado, setAmpliado] = useState(null); // null | { aba, mes }
   const total = (m) => m.venceu + m.volta + m.reaplica;
   const esc = escalaLinear(Math.max(1, ...linha.map(total)) / 100, 3);
   const fr = (c) => esc.fracao(Math.max(0, c) / 100);
   const rot = formatoRotulo(esc.marcas[esc.marcas.length - 1]);
   const i = balao.ativo;
   const a = i !== null ? linha[i] : null;
-  const naAba = aba === 'hist' ? venc.historico : venc.proximos;
-  const lista = mes ? naAba.filter((x) => x.data.slice(0, 7) === mes) : naAba;
   const avaliar = venc.historico.filter((h) => h.avaliar).length;
+  const ate = (d) => venc.proximos.filter((p) => p.dias <= d);
+  const notaAte = (l) => (!l.length ? 'nada vence' : `${plural(l.length, 'aporte', 'aportes')}${l.some((p) => p.reaplica) ? ` · ${plural(l.filter((p) => p.reaplica).length, 'reaplica', 'reaplicam')}` : ''}`);
+  const e30 = ate(30); const e90 = ate(90);
+  const prox = venc.proximos[0];
+  const abrirMes = (m) => {
+    if (!m.quantos) return;
+    setAmpliado({ aba: m.volta || m.reaplica ? 'prox' : 'hist', mes: m.competencia });
+  };
   return (
     <section className="card flex flex-col overflow-hidden p-5">
-      <TituloBloco titulo="Vencimentos" sub={aba === 'hist' ? 'o que venceu, o IR que o banco tirou e para onde foi o dinheiro' : 'o valor no dia é a conta pelo CDI de hoje; no dia, volta para a conta ou reaplica (o cadastro diz)'}
+      <TituloBloco titulo="Vencimentos" sub="o valor no dia é a conta pelo CDI de hoje"
         extra={(
-          <>
-            <AbasPilula abas={[{ key: 'prox', label: 'Próximos', qtd: venc.proximos.length }, { key: 'hist', label: 'Histórico', qtd: venc.historico.length }]}
-              valor={aba} onChange={onAba} variante="claro" altura={30} folga={2} />
-            <CaixaIcones>
-              {onInvestimentos && <BotaoIcone rotulo="Abrir na Renda fixa" onClick={onInvestimentos}><IcoAbrir /></BotaoIcone>}
-              <BotaoIcone rotulo="Exportar CSV" onClick={() => exportarVencimentos(lista, aba)}><IcoBaixar /></BotaoIcone>
-              <BotaoIcone rotulo="Ampliar" onClick={() => setAmpliado(true)}><IcoAmpliar /></BotaoIcone>
-            </CaixaIcones>
-          </>
+          <CaixaIcones>
+            {onInvestimentos && <BotaoIcone rotulo="Abrir na Renda fixa" onClick={onInvestimentos}><IcoAbrir /></BotaoIcone>}
+            <BotaoIcone rotulo="Ampliar: cada vencimento e o histórico" onClick={() => setAmpliado({ aba: 'prox', mes: null })}><IcoAmpliar /></BotaoIcone>
+          </CaixaIcones>
         )}>
-        {avaliar > 0 && <Etiqueta tom="ambar">{avaliar} para avaliar</Etiqueta>}
-      </TituloBloco>
-      <div className="shrink-0">
-        <div className="h-[150px] pt-4">
-          <GradeEsq esc={esc}>
-            <div className="pointer-events-none absolute inset-0 flex gap-1.5">
-              {linha.map((m, k) => {
-                const hP = fr(m.venceu); const hV = fr(m.venceu + m.volta) - hP; const hR = fr(total(m)) - fr(m.venceu + m.volta);
-                const apagado = balao.esmaecido(k) || (mes && mes !== m.competencia);
-                return (
-                  <div key={m.competencia} className="h-full min-w-0 flex-1 transition-opacity duration-100" style={{ opacity: apagado ? 0.4 : 1 }}>
-                    <div className="relative mx-auto h-full w-full" style={{ maxWidth: LARG_VAGA }}>
-                      {m.venceu > 0 && <div className="absolute inset-x-[14%] bottom-0 transition-opacity duration-150" style={{ height: frac(hP), background: COR_APORTADO, opacity: ctrl.opSerie('venceu') }} />}
-                      {m.volta > 0 && <div className="absolute inset-x-[14%] transition-opacity duration-150" style={{ bottom: frac(hP), height: frac(hV), background: COR_VOLTA, opacity: ctrl.opSerie('volta') }} />}
-                      {m.reaplica > 0 && <div className="absolute inset-x-[14%] rounded-t-[2px] transition-opacity duration-150" style={{ bottom: frac(hP + hV), height: frac(hR), background: COR_REAPLICA, opacity: ctrl.opSerie('reaplica') }} />}
-                      {total(m) > 0 && (
-                        <span className="pointer-events-none absolute inset-x-[-8px] hidden text-center text-[9px] font-semibold tabular-nums sm:block" style={{ bottom: posRotulo(fr(total(m))), color: COR_ROTULO }}>{rot(total(m))}</span>
-                      )}
-                      {m.hoje && (
-                        <span className="absolute -bottom-1 -top-2 left-1/2 border-l border-dashed" style={{ borderColor: MEDIO.cor }}>
-                          <span className="absolute -left-3 -top-3 text-[9.5px] font-semibold" style={{ color: MEDIO.cor }}>hoje</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {a && <div className={CLASSE_GUIA} style={{ left: `${((i + 0.5) / linha.length) * 100}%` }} />}
-            <div className="absolute inset-0 flex gap-1.5" onMouseLeave={balao.aoSair}>
-              {linha.map((m, k) => (
-                <button key={m.competencia} type="button" onMouseMove={balao.aoMover(k)} onClick={() => setMes(mes === m.competencia ? null : m.competencia)}
-                  aria-label={`${nomeCompetencia(m.competencia)}: ver os vencimentos do mês`} className="h-full min-w-0 flex-1 cursor-pointer" />
-              ))}
-            </div>
-          </GradeEsq>
-        </div>
-        <ReguaMeses meses={linha} ativo={i} />
-        {a && (
-          <BalaoGrafico pos={balao.pos} largura={250} titulo={`${nomeCompetencia(a.competencia)} · ${a.quantos ? `${a.quantos} ${a.quantos === 1 ? 'vencimento' : 'vencimentos'}` : 'nada vence'}`}
-            itens={[...(a.venceu ? [{ rotulo: 'Já venceu', valor: formatBRL(a.venceu), cor: COR_APORTADO }] : []),
-              ...(a.volta ? [{ rotulo: 'Volta para a conta', valor: formatBRL(a.volta), cor: COR_VOLTA }] : []),
-              ...(a.reaplica ? [{ rotulo: 'Reaplica sozinho', valor: formatBRL(a.reaplica), cor: COR_REAPLICA }] : [])]}
-            nota={a.quantos ? 'Clique para ver só este mês.' : undefined} />
+        {avaliar > 0 && (
+          <button type="button" onClick={() => setAmpliado({ aba: 'hist', mes: null })} title="Ver no histórico">
+            <Etiqueta tom="ambar">{avaliar} para avaliar</Etiqueta>
+          </button>
         )}
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <LegendaSeries borda={false} className="" ctrl={ctrl} series={[
+      </TituloBloco>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 pt-1 sm:flex-row">
+        <div className="grid shrink-0 grid-cols-3 content-start gap-2.5 sm:w-[220px] sm:grid-cols-1">
+          <Numero rotulo="Em 30 dias" valor={brlCurto(e30.reduce((s2, p) => s2 + p.valor, 0))} nota={notaAte(e30)} />
+          <Numero rotulo="Em 90 dias" valor={brlCurto(e90.reduce((s2, p) => s2 + p.valor, 0))} nota={notaAte(e90)} />
+          <Numero rotulo="O próximo" grande={false} valor={prox ? `${prox.data.slice(8, 10)}/${prox.data.slice(5, 7)} · ${quando(prox.dias)}` : '—'}
+            nota={prox ? `${prox.item.inv.nome} · ${prox.reaplica ? 'reaplica' : 'volta'}` : 'nenhum à frente'} />
+        </div>
+        <div className="flex min-h-[170px] min-w-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 pt-4">
+            <GradeEsq esc={esc}>
+              <div className="pointer-events-none absolute inset-0 flex gap-1.5">
+                {linha.map((m, k) => {
+                  const hP = fr(m.venceu); const hV = fr(m.venceu + m.volta) - hP; const hR = fr(total(m)) - fr(m.venceu + m.volta);
+                  return (
+                    <div key={m.competencia} className="h-full min-w-0 flex-1 transition-opacity duration-100" style={{ opacity: balao.esmaecido(k) ? 0.4 : 1 }}>
+                      <div className="relative mx-auto h-full w-full" style={{ maxWidth: LARG_VAGA }}>
+                        {m.venceu > 0 && <div className="absolute inset-x-[14%] bottom-0 transition-opacity duration-150" style={{ height: frac(hP), background: COR_APORTADO, opacity: ctrl.opSerie('venceu') }} />}
+                        {m.volta > 0 && <div className="absolute inset-x-[14%] transition-opacity duration-150" style={{ bottom: frac(hP), height: frac(hV), background: COR_VOLTA, opacity: ctrl.opSerie('volta') }} />}
+                        {m.reaplica > 0 && <div className="absolute inset-x-[14%] rounded-t-[2px] transition-opacity duration-150" style={{ bottom: frac(hP + hV), height: frac(hR), background: COR_REAPLICA, opacity: ctrl.opSerie('reaplica') }} />}
+                        {total(m) > 0 && (
+                          <span className="pointer-events-none absolute inset-x-[-8px] hidden text-center text-[9px] font-semibold tabular-nums sm:block" style={{ bottom: posRotulo(fr(total(m))), color: COR_ROTULO }}>{rot(total(m))}</span>
+                        )}
+                        {m.hoje && (
+                          <span className="absolute -bottom-1 -top-2 left-1/2 border-l border-dashed" style={{ borderColor: MEDIO.cor }}>
+                            <span className="absolute -left-3 -top-3 text-[9.5px] font-semibold" style={{ color: MEDIO.cor }}>hoje</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {a && <div className={CLASSE_GUIA} style={{ left: `${((i + 0.5) / linha.length) * 100}%` }} />}
+              <div className="absolute inset-0 flex gap-1.5" onMouseLeave={balao.aoSair}>
+                {linha.map((m, k) => (
+                  <button key={m.competencia} type="button" onMouseMove={balao.aoMover(k)} onClick={() => abrirMes(m)}
+                    aria-label={`${nomeCompetencia(m.competencia)}: ver os vencimentos do mês`} className={`h-full min-w-0 flex-1 ${m.quantos ? 'cursor-pointer' : 'cursor-default'}`} />
+                ))}
+              </div>
+            </GradeEsq>
+          </div>
+          <ReguaMeses meses={linha} ativo={i} />
+          {a && (
+            <BalaoGrafico pos={balao.pos} largura={250} titulo={`${nomeCompetencia(a.competencia)} · ${a.quantos ? plural(a.quantos, 'vencimento', 'vencimentos') : 'nada vence'}`}
+              itens={[...(a.venceu ? [{ rotulo: 'Já venceu', valor: formatBRL(a.venceu), cor: COR_APORTADO }] : []),
+                ...(a.volta ? [{ rotulo: 'Volta para a conta', valor: formatBRL(a.volta), cor: COR_VOLTA }] : []),
+                ...(a.reaplica ? [{ rotulo: 'Reaplica sozinho', valor: formatBRL(a.reaplica), cor: COR_REAPLICA }] : [])]}
+              nota={a.quantos ? 'Clique para ver cada um.' : undefined} />
+          )}
+          <LegendaSeries ctrl={ctrl} series={[
             { key: 'volta', rotulo: 'Volta para a conta', cor: COR_VOLTA }, { key: 'reaplica', rotulo: 'Reaplica sozinho', cor: COR_REAPLICA }, { key: 'venceu', rotulo: 'Já venceu', cor: COR_APORTADO },
           ]} />
-          <span className="flex-1" />
-          {mes && (
-            <button type="button" onClick={() => setMes(null)} className={`${PILULA}`} style={{ background: ESTADO.bg, color: ESTADO.cor }}>
-              só {nomeCompetencia(mes).toLowerCase()} ✕
-            </button>
-          )}
         </div>
       </div>
-      <div className="mt-3 min-h-0 overflow-auto rounded-[8px] border border-gray-200 [scrollbar-gutter:stable]">
-        {aba === 'hist' && !venc.historico.length ? (
-          <p className="px-4 py-6 text-center text-[13px] text-gray-500">
-            Nada venceu ainda.{venc.proximos[0] ? ` O primeiro é em ${formatDate(venc.proximos[0].data)} (${venc.proximos[0].item.inv.nome}).` : ''} Quando vencer, ele aparece aqui com o que aconteceu, e fica "para avaliar" por 30 dias.
-          </p>
-        ) : !lista.length ? (
-          <p className="px-4 py-6 text-center text-[13px] text-gray-500">{mes ? 'Nada neste mês.' : 'Nenhum aporte com vencimento.'}</p>
-        ) : <TabelaVencimentos lista={lista} aba={aba} cores={cores} comVisto={comVisto} onVisto={onVisto} onAbrir={onAbrir} />}
-      </div>
-      {ampliado && <AmpliadoVencimentos venc={venc} aba={aba} cores={cores} comVisto={comVisto} onVisto={onVisto} onAbrir={onAbrir} onClose={() => setAmpliado(false)} />}
+      {ampliado && <AmpliadoVencimentos venc={venc} aba={ampliado.aba} mes={ampliado.mes} cores={cores} comVisto={comVisto} onVisto={onVisto} onAbrir={onAbrir} onClose={() => setAmpliado(null)} />}
     </section>
   );
 }
 
 // ------------------------------------------------------------ o IR
-// O IR E QUANDO ELE CAI: o patrimônio por alíquota (uma barra por alíquota, o valor e o IR em colunas fixas; a linha acende
-// no hover) e as próximas quedas — a data num quadrinho, a alíquota de antes → a de depois nas cores delas e, na pílula
-// verde, quanto de imposto a queda tira sobre o que já rendeu. O FIM DO IOF (09/11/2026) é uma queda também, com a marca
-// âmbar. No canto: ⬇ o CSV das quedas e ⤢ a RÉGUA DAS ALÍQUOTAS (05/12/2026), cada aporte nos próximos 12 meses.
+// O IR E QUANDO ELE CAI (05/12/2026, a opção B do mockup, a pedido: "só mostre a lista das próximas quedas quando ampliar"):
+// QUANTO CAI SE ESPERAR. Em cima, o IR de hoje (e o IOF); UMA BARRA com onde está o dinheiro pela alíquota (a legenda e a
+// barra acendem juntas); as COLUNAS do imposto se resgatasse hoje, em 30 dias, 3, 6 meses e 1 ano, sobre o que JÁ rendeu
+// (`irSeEsperar`, lib/patrimonio.js; a cor é a alíquota com mais dinheiro no marco; o balão diz quantas quedas até lá) e a
+// frase do quanto se economiza esperando um ano. O ⤢ abre AS QUEDAS (a lista inteira, com o fim do IOF) e A RÉGUA.
 const Aliq = ({ a, texto }) => (
   <span className="inline-flex items-center gap-1">
     <span className="h-[7px] w-[7px] shrink-0 rounded-[2px]" style={{ background: CORES_ALIQUOTA[a] ?? CORES_ALIQUOTA[0] }} />{texto ?? aliqTexto(a)}
@@ -404,11 +417,113 @@ const Aliq = ({ a, texto }) => (
 const IcoSeta = () => (
   <svg viewBox="0 0 24 24" className="h-[10px] w-[10px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 );
-export function BlocoIR({ grupos, quedas, total, irTotal, iofTotal = 0, abertos, hoje, cores }) {
+const ROTULO_SECAO = 'text-[10.5px] font-semibold uppercase tracking-[0.05em] text-gray-500';
+export function BlocoIR({ grupos, total, irTotal, iofTotal = 0, abertos = [], hoje, cores }) {
   const [realce, setRealce] = useState(null);
   const [ampliado, setAmpliado] = useState(false);
-  const anoHoje = (hoje ?? '').slice(0, 4);
-  const exportar = () => exportCsv('ir-proximas-quedas', quedas, [
+  const balao = useBalao(240, 120);
+  const marcos = useMemo(() => irSeEsperar(abertos, hoje), [abertos, hoje]);
+  const quedas = useMemo(() => proximasQuedas(abertos, hoje, Infinity), [abertos, hoje]);
+  const maior = Math.max(1, ...marcos.map((m) => m.total));
+  const cai = marcos.length ? marcos[0].total - marcos[marcos.length - 1].total : 0;
+  const temIOF = marcos.some((m) => m.iof > 0);
+  const naBarra = grupos.filter((g) => g.vale > 0);
+  const i = balao.ativo;
+  const a = i !== null ? marcos[i] : null;
+  const prox = quedas[0];
+  const apagado = (al) => realce !== null && realce !== al;
+  return (
+    <section className="card flex flex-col overflow-hidden p-5">
+      <TituloBloco titulo="O IR e quando ele cai"
+        extra={abertos.length > 0 && (
+          <CaixaIcones>
+            <BotaoIcone rotulo="Ampliar: as quedas e a régua das alíquotas" onClick={() => setAmpliado(true)}><IcoAmpliar /></BotaoIcone>
+          </CaixaIcones>
+        )} />
+      <div className="min-h-0 flex-1 overflow-auto">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-[22px] font-bold tabular-nums tracking-[-0.02em] text-gray-900">{formatBRL(irTotal)}</span>
+          <span className="text-[12px] text-gray-500">de IR se resgatasse tudo hoje{iofTotal ? ` (+ ${formatBRL(iofTotal)} de IOF)` : ''}</span>
+        </div>
+        {naBarra.length > 0 && (
+          <div className="mt-3" onMouseLeave={() => setRealce(null)}>
+            <div className="flex h-2.5 gap-[2px] overflow-hidden rounded-full">
+              {naBarra.map((g) => (
+                <span key={g.aliquota} onMouseEnter={() => setRealce(g.aliquota)}
+                  title={`${aliqTexto(g.aliquota)}: ${formatBRL(g.vale)} · ${g.aliquota ? `IR ${formatBRL(g.ir)}` : 'sem IR'}${g.iof ? ` · IOF ${formatBRL(g.iof)}` : ''}`}
+                  className="h-full transition-opacity duration-150" style={{ width: `${total ? (g.vale / total) * 100 : 0}%`, background: CORES_ALIQUOTA[g.aliquota] ?? CORES_ALIQUOTA[0], opacity: apagado(g.aliquota) ? 0.3 : 1 }} />
+              ))}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-gray-500">
+              {naBarra.map((g) => (
+                <span key={g.aliquota} onMouseEnter={() => setRealce(g.aliquota)} className="cursor-default transition-opacity duration-150" style={{ opacity: apagado(g.aliquota) ? 0.45 : 1 }}
+                  title={`${formatBRL(g.vale)} · ${g.aliquota ? `IR ${formatBRL(g.ir)}` : 'sem IR'}`}>
+                  <Aliq a={g.aliquota} /><span className="tabular-nums"> · {pctTexto(total ? g.vale / total : 0)}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className={`${ROTULO_SECAO} mb-1.5 mt-3.5`}>{temIOF ? 'O IR e o IOF se resgatasse em…' : 'O IR se resgatasse em…'}</div>
+        <div className="flex h-[88px] items-end gap-2.5" onMouseLeave={balao.aoSair}>
+          {marcos.map((m, k) => (
+            <div key={m.dias} onMouseMove={balao.aoMover(k)} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 transition-opacity duration-100" style={{ opacity: balao.esmaecido(k) ? 0.4 : 1 }}>
+              <span className="whitespace-nowrap text-[11px] font-semibold tabular-nums text-gray-800">{brlCurto(m.total)}</span>
+              <span className="w-full max-w-[56px] rounded-t-[4px]" style={{ height: `${(m.total / maior) * 64}px`, minHeight: m.total ? 2 : 0, background: CORES_ALIQUOTA[m.principal] ?? CORES_ALIQUOTA[0], opacity: k === 0 ? 1 : 0.5 }} />
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2.5 border-t border-gray-200 pt-1 text-center text-[11px] text-gray-500">
+          {marcos.map((m, k) => <span key={m.dias} className={`min-w-0 flex-1 truncate ${k === 0 ? 'font-semibold text-gray-800' : ''}`}>{m.rotulo}</span>)}
+        </div>
+        {a && (
+          <BalaoGrafico pos={balao.pos} largura={240} titulo={a.dias ? `Se resgatasse em ${formatDate(a.data)}` : 'Se resgatasse hoje'}
+            itens={[{ rotulo: 'IR', valor: formatBRL(a.ir), cor: CORES_ALIQUOTA[a.principal] ?? CORES_ALIQUOTA[0] },
+              ...(a.iof ? [{ rotulo: 'IOF', valor: formatBRL(a.iof) }] : []),
+              ...(a.dias ? [{ rotulo: 'A menos que hoje', valor: formatBRL(marcos[0].total - a.total) }] : [])]}
+            nota={a.dias ? `${plural(quedas.filter((q) => q.data <= a.data).length, 'queda', 'quedas')} até lá; sobre o que já rendeu.` : 'Sobre o que já rendeu.'} />
+        )}
+        <p className="mt-2.5 text-[12px] leading-[1.45] text-gray-500">
+          {cai > 0 ? <>Esperando 1 ano, <b className="font-semibold text-green-700">{formatBRL(cai)} a menos</b> de imposto sobre o que já rendeu.</> : 'Nada cai de imposto no próximo ano.'}
+          {prox && <> A próxima queda: {formatDate(prox.data).slice(0, 5)} ({prox.item.inv.nome}).</>}
+        </p>
+      </div>
+      {ampliado && <AmpliadoIR abertos={abertos} quedas={quedas} hoje={hoje} irTotal={irTotal} cores={cores ?? {}} onClose={() => setAmpliado(false)} />}
+    </section>
+  );
+}
+
+// O AMPLIADO DO IR: AS QUEDAS (cada uma, com o fim do IOF, a lista que saiu do bloco) e A RÉGUA, numa pílula.
+const GRADE_QUEDAS = 'grid grid-cols-[96px_minmax(0,1.8fr)_minmax(0,1fr)_132px_104px] items-center gap-3';
+function TabelaQuedas({ quedas, hoje, cores }) {
+  if (!quedas.length) return <p className="py-10 text-center text-[13px] text-gray-500">Nada cai de imposto daqui para a frente.</p>;
+  return (
+    <div className="min-w-[820px]">
+      <div className={`${GRADE_QUEDAS} ${CAB_TABELA}`}>
+        <span>Quando</span><span>Aporte</span><span>O que cai</span><span className="text-right">Imposto a menos ≈</span><span className="text-right">Faltam</span>
+      </div>
+      {quedas.map((q) => (
+        <div key={`${q.tipo}:${q.item.ap.id}`} className={`${GRADE_QUEDAS} h-[38px] border-b border-gray-100 px-3 text-[12.5px] transition-colors hover:bg-gray-50`}>
+          <span className="font-medium tabular-nums text-gray-800">{formatDate(q.data)}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: cores[q.item.inv.instituicao.trim()] }} />
+            <span className="truncate font-medium text-gray-800">{q.item.inv.nome}</span>
+            <span className="shrink-0 text-gray-500">{q.item.inv.instituicao} · aporte de {dataCurta(dataDoAporte(q.item))}</span>
+          </span>
+          <span className="flex items-center gap-1.5 text-[12px] text-gray-600">
+            {q.tipo === 'iof' ? <><span>o IOF zera · hoje {aliqTexto(q.de)}</span><Etiqueta tom="ambar">IOF</Etiqueta></> : <><Aliq a={q.de} /><IcoSeta /><Aliq a={q.para} /></>}
+          </span>
+          <span className="flex justify-end" title="O imposto a menos sobre o que já rendeu (cresce até a data)"><Etiqueta tom="verde">−{formatBRL(q.economia)}</Etiqueta></span>
+          <span className="text-right text-gray-500">{quando(diasEntre(hoje, q.data))}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function AmpliadoIR({ abertos, quedas, hoje, irTotal, cores, onClose }) {
+  const [aba, setAba] = useState('quedas');
+  const regua = useRegua(abertos, hoje, cores);
+  const exportarQuedas = () => exportCsv('ir-proximas-quedas', quedas, [
     { key: 'data', label: 'Data', tipo: 'data', map: (q) => q.data },
     { key: 'inv', label: 'Investimento', map: (q) => q.item.inv.nome },
     { key: 'inst', label: 'Instituição', map: (q) => q.item.inv.instituicao },
@@ -416,67 +531,24 @@ export function BlocoIR({ grupos, quedas, total, irTotal, iofTotal = 0, abertos,
     { key: 'eco', label: 'Imposto a menos ≈', tipo: 'dinheiro', map: (q) => q.economia / 100 },
   ]);
   return (
-    <section className="card flex flex-col overflow-hidden p-5">
-      <TituloBloco titulo="O IR e quando ele cai" sub={`se resgatasse tudo hoje: ${formatBRL(irTotal)} de IR${iofTotal ? ` e ${formatBRL(iofTotal)} de IOF` : ''}`}
-        extra={(
-          <CaixaIcones>
-            <BotaoIcone rotulo="Exportar as quedas (CSV)" onClick={exportar}><IcoBaixar /></BotaoIcone>
-            {abertos && <BotaoIcone rotulo="Ampliar: a régua das alíquotas" onClick={() => setAmpliado(true)}><IcoAmpliar /></BotaoIcone>}
-          </CaixaIcones>
-        )} />
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-gray-500">Onde está, pela alíquota</div>
-        <div onMouseLeave={() => setRealce(null)}>
-          {grupos.map((g) => (
-            <div key={g.aliquota} onMouseEnter={() => setRealce(g.aliquota)}
-              title={g.iof ? `Também ${formatBRL(g.iof)} de IOF, se resgatasse hoje.` : undefined}
-              className={`grid h-[30px] grid-cols-[56px_minmax(0,1fr)_84px_78px] items-center gap-2.5 rounded-[6px] px-1.5 text-[12.5px] transition-[background-color,opacity] duration-150 ${realce === g.aliquota ? 'bg-gray-100' : ''} ${realce !== null && realce !== g.aliquota ? 'opacity-50' : ''}`}>
-              <span className="flex items-center gap-2 font-semibold text-gray-800">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: CORES_ALIQUOTA[g.aliquota] ?? CORES_ALIQUOTA[0] }} />{aliqTexto(g.aliquota)}
-              </span>
-              <span className="h-2 overflow-hidden rounded-full bg-gray-100">
-                <span className="block h-full rounded-full" style={{ width: `${total ? (g.vale / total) * 100 : 0}%`, background: CORES_ALIQUOTA[g.aliquota] ?? CORES_ALIQUOTA[0] }} />
-              </span>
-              <span className="text-right font-medium tabular-nums text-gray-800">{brlCurto(g.vale)}</span>
-              <span className="truncate text-right tabular-nums text-gray-500">{g.aliquota ? `IR ${brlCurto(g.ir)}` : 'sem IR'}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mb-1 mt-3 text-[10.5px] font-semibold uppercase tracking-[0.05em] text-gray-500">As próximas quedas</div>
-        {!quedas.length ? <p className="py-2 text-[12.5px] text-gray-500">Nada cai de imposto daqui para a frente.</p> : (
-          <ul>
-            {quedas.map((q) => {
-              const mesQ = MESES_ABREV[Number(q.data.slice(5, 7)) - 1];
-              return (
-                <li key={`${q.tipo}:${q.item.ap.id}`} className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 border-t border-gray-100 py-[7px]">
-                  <span className="flex h-[38px] w-[40px] flex-col items-center justify-center rounded-[7px] border border-gray-200 bg-hx-f9fafb leading-none" title={formatDate(q.data)}>
-                    <span className="text-[14px] font-bold tabular-nums text-gray-800">{q.data.slice(8, 10)}</span>
-                    <span className="mt-0.5 text-[9.5px] text-gray-500">{q.data.slice(0, 4) === anoHoje ? mesQ : `${mesQ}/${q.data.slice(2, 4)}`}</span>
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate text-[12.5px] font-medium text-gray-800">{q.item.inv.nome}<span className="font-normal text-gray-500"> · {q.item.inv.instituicao}</span></span>
-                    <span className="flex items-center gap-1.5 text-[11.5px] text-gray-500">
-                      {q.tipo === 'iof'
-                        ? <><span>o IOF zera · hoje {aliqTexto(q.de)}</span><Etiqueta tom="ambar">IOF</Etiqueta></>
-                        : <><Aliq a={q.de} /><IcoSeta /><Aliq a={q.para} /></>}
-                    </span>
-                  </span>
-                  <span title="O imposto a menos sobre o que já rendeu (cresce até a data)"><Etiqueta tom="verde">≈ −{formatBRL(q.economia)}</Etiqueta></span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-      {ampliado && <AmpliadoRegua abertos={abertos} hoje={hoje} cores={cores ?? {}} onClose={() => setAmpliado(false)} />}
-    </section>
+    <Ampliado titulo="O IR e quando ele cai"
+      subtitulo={aba === 'regua' ? regua.subtitulo : `${formatBRL(irTotal)} de IR hoje · ${plural(quedas.length, 'queda', 'quedas')} daqui para a frente · o imposto a menos é sobre o que já rendeu`}
+      onClose={onClose} onExportar={aba === 'regua' ? regua.exportar : exportarQuedas}
+      topo={(
+        <>
+          <AbasPilula abas={[{ key: 'quedas', label: 'As quedas', qtd: quedas.length }, { key: 'regua', label: 'A régua' }]} valor={aba} onChange={setAba} variante="claro" altura={30} folga={2} />
+          {aba === 'regua' && <span className="ml-2">{regua.legenda}</span>}
+        </>
+      )}>
+      {aba === 'regua' ? regua.corpo : <TabelaQuedas quedas={quedas} hoje={hoje} cores={cores} />}
+    </Ampliado>
   );
 }
 
-// A RÉGUA DAS ALÍQUOTAS (o ⤢ do IR): cada aporte aberto, agrupado pelo investimento, numa faixa do tempo de hoje a 12 meses,
+// A RÉGUA DAS ALÍQUOTAS (a aba "A régua" do ampliado do IR): cada aporte aberto, agrupado pelo investimento, numa faixa do tempo de hoje a 12 meses,
 // colorida pela alíquota do IR (`reguaDasAliquotas`, lib/patrimonio.js). A marca âmbar é o dia em que o IOF zera; o fim da
 // faixa, o vencimento (o que reaplica segue hachurado, com o IR recomeçando em 22,5%). À direita, o IR de hoje.
-function AmpliadoRegua({ abertos, hoje, cores, onClose }) {
+function useRegua(abertos, hoje, cores) {
   const r = useMemo(() => reguaDasAliquotas(abertos, hoje), [abertos, hoje]);
   const dias = diasEntre(r.de, r.ate);
   const x = (d) => `${(diasEntre(r.de, d) / dias) * 100}%`;
@@ -506,16 +578,15 @@ function AmpliadoRegua({ abertos, hoje, cores, onClose }) {
     { key: 'reap', label: 'Reaplicado', map: ({ s }) => (s.reaplicado ? 'sim' : '') },
   ]);
   const GRADE = 'grid grid-cols-[230px_minmax(0,1fr)_92px] items-center gap-4';
-  return (
-    <Ampliado titulo="A régua das alíquotas" subtitulo={`o IR de cada aporte de hoje até ${formatDate(r.ate)} · a cor é a alíquota se resgatasse naquele dia`}
-      onClose={onClose} onExportar={exportar}
-      topo={(
+  const subtitulo = `o IR de cada aporte de hoje até ${formatDate(r.ate)} · a cor é a alíquota se resgatasse naquele dia`;
+  const legenda = (
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-gray-600">
           {[0.225, 0.2, 0.175, 0.15, 0].map((a) => <Aliq key={a} a={a} />)}
           <span className="inline-flex items-center gap-1.5"><span className="h-3 w-[2px] bg-amber-500" />o IOF zera</span>
           <span className="inline-flex items-center gap-1.5"><span className="regua-reaplicado h-2.5 w-4 rounded-[2px]" style={{ background: CORES_ALIQUOTA[0.225] }} />reaplicado: o IR recomeça</span>
         </span>
-      )}>
+  );
+  const corpo = (
       <div className="min-w-[900px] px-5 pb-6">
         <div className={`${GRADE} sticky top-0 z-10 h-[34px] border-b border-gray-200 bg-white text-[10.5px] font-semibold uppercase tracking-wide text-gray-500`}>
           <span>Aporte</span>
@@ -558,8 +629,8 @@ function AmpliadoRegua({ abertos, hoje, cores, onClose }) {
           </div>
         ))}
       </div>
-    </Ampliado>
   );
+  return { subtitulo, legenda, corpo, exportar };
 }
 
 // ------------------------------------------------------------ quando o dinheiro fica livre
@@ -710,195 +781,5 @@ export function EntrouSaiu({ meses, ctrl, onMes }) {
         ]} />
       )}
     </div>
-  );
-}
-
-// ------------------------------------------------------------ cada investimento
-// A TABELA DOS INVESTIMENTOS: o peso na carteira, quanto rendeu, quanto rende por ano (a taxa equivalente) e o próximo
-// vencimento. AGRUPADA PELA INSTITUIÇÃO, como a carteira (05/12/2026, a opção A do mockup "Patrimônio · IR, vencimentos e
-// cada investimento"): a faixa com a barra da cor e os subtotais, que recolhe animada (`patrimonio_inv_fechadas`; o ⇕ abre
-// ou recolhe todas), o investimento recuado, o ↗ da linha que o abre na Renda fixa e o TOTAL preso embaixo. As instituições
-// seguem a ordem da carteira; o título da coluna ORDENA os investimentos dentro de cada uma (a 3ª vez volta ao padrão, o
-// maior em cima), lembrado em `patrimonio_ordem`. O "Ao ano ≈" da faixa e do Total é a média pelo valor de hoje.
-const COLUNAS_TAB = [
-  { k: 'nome', rotulo: 'Investimento', v: (l) => l.inv.nome, esq: true },
-  { k: 'taxa', rotulo: 'Rende', v: (l) => Number(l.inv.taxa), esq: true },
-  { k: 'aplicado', rotulo: 'Aplicado', v: (l) => l.aplicado },
-  { k: 'vale', rotulo: 'Vale hoje', v: (l) => l.vale },
-  { k: 'rendeu', rotulo: 'Rendeu', v: (l) => l.rendeu },
-  { k: 'aoAno', rotulo: 'Ao ano ≈', v: (l) => l.aoAno ?? -1 },
-  { k: 'peso', rotulo: 'Peso', v: (l) => l.vale, esq: true },
-  { k: 'venc', rotulo: 'Próximo venc.', v: (l) => l.proximoVencimento ?? '9999' },
-];
-const lerOrdem = () => { try { const o = JSON.parse(lsGet('patrimonio_ordem') ?? 'null'); return o && COLUNAS_TAB.some((c) => c.k === o.k) ? o : null; } catch { return null; } };
-const LS_INV_FECHADAS = 'patrimonio_inv_fechadas';
-const lerFechadas = () => { try { return new Set(JSON.parse(lsGet(LS_INV_FECHADAS) ?? '[]')); } catch { return new Set(); } };
-const somarLinhas = (ls) => {
-  const s = ls.reduce((t, l) => ({ aplicado: t.aplicado + l.aplicado, vale: t.vale + l.vale, rendeu: t.rendeu + l.rendeu, peso: t.peso + l.peso }), { aplicado: 0, vale: 0, rendeu: 0, peso: 0 });
-  const comAno = ls.filter((l) => l.aoAno !== null && l.aoAno !== undefined);
-  const base = comAno.reduce((t, l) => t + l.vale, 0);
-  return { ...s, aoAno: base ? comAno.reduce((t, l) => t + l.aoAno * l.vale, 0) / base : null };
-};
-const Rendeu = ({ v, de }) => (
-  <span className="text-right tabular-nums">
-    <span className={v < 0 ? 'text-hx-c0393d' : 'text-green-700'}>{v < 0 ? '−' : '+'}{formatBRL(Math.abs(v))}</span>
-    <span className="ml-1.5 text-[11.5px] font-normal text-gray-500">{de ? pctTexto(v / de, 1) : ''}</span>
-  </span>
-);
-const Peso = ({ peso, cor }) => (
-  <span className="flex items-center gap-2">
-    <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-gray-100"><span className="block h-full rounded-full" style={{ width: `${peso * 100}%`, background: cor }} /></span>
-    <span className="w-10 text-right text-[11.5px] font-normal tabular-nums text-gray-500">{pctTexto(peso, 1)}</span>
-  </span>
-);
-export function TabelaInvestimentos({ linhas, cores, onInvestimentos, onAbrir }) {
-  const [ordem, setOrdemEstado] = useState(lerOrdem);
-  const setOrdem = (o) => { setOrdemEstado(o); lsSet('patrimonio_ordem', o ? JSON.stringify(o) : ''); };
-  const clicar = (k) => {
-    if (!ordem || ordem.k !== k) setOrdem({ k, dir: k === 'nome' || k === 'venc' ? 1 : -1 });
-    else if ((ordem.dir === -1) !== (k === 'nome' || k === 'venc')) setOrdem({ k, dir: -ordem.dir });
-    else setOrdem(null);
-  };
-  const [fechadas, setFechadasEstado] = useState(lerFechadas);
-  const setFechadas = (n) => { setFechadasEstado(n); lsSet(LS_INV_FECHADAS, JSON.stringify([...n])); };
-  const alternar = (id) => { const n = new Set(fechadas); if (n.has(id)) n.delete(id); else n.add(id); setFechadas(n); };
-  const caixaRef = useRef(null);
-
-  const grupos = useMemo(() => {
-    const col = COLUNAS_TAB.find((c) => c.k === ordem?.k) ?? COLUNAS_TAB[3];
-    const dir = ordem ? ordem.dir : -1;
-    const ordenadas = [...linhas].sort((a, b) => { const x = col.v(a); const y = col.v(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
-    // a ordem das instituições é a da carteira (a das cores); a que não tiver cor vai no fim
-    const nomes = [...new Set(linhas.map((l) => l.inv.instituicao.trim()))];
-    const pos = Object.keys(cores);
-    nomes.sort((a, b) => (pos.indexOf(a) < 0 ? 999 : pos.indexOf(a)) - (pos.indexOf(b) < 0 ? 999 : pos.indexOf(b)) || a.localeCompare(b, 'pt-BR'));
-    return nomes.map((nome) => {
-      const ls = ordenadas.filter((l) => l.inv.instituicao.trim() === nome);
-      return { id: `g:${nome}`, nome, linhas: ls, t: somarLinhas(ls) };
-    });
-  }, [linhas, ordem, cores]);
-  const todas = useMemo(() => grupos.flatMap((g) => [{ id: g.id, tipo: 'grupo', g }, ...g.linhas.map((l) => ({ id: `i:${l.inv.id}`, tipo: 'inv', l, pai: g.id }))]), [grupos]);
-  const visiveis = useMemo(() => todas.filter((l) => !l.pai || !fechadas.has(l.pai)), [todas, fechadas]);
-  const desenhadas = useLinhasAnimadas(todas, visiveis, caixaRef);
-  const total = useMemo(() => somarLinhas(linhas), [linhas]);
-  const tudoAberto = grupos.length > 0 && grupos.every((g) => !fechadas.has(g.id));
-
-  const exportar = () => exportCsv('cada-investimento', grupos.flatMap((g) => g.linhas), [
-    { key: 'inst', label: 'Instituição', map: (l) => l.inv.instituicao },
-    { key: 'inv', label: 'Investimento', map: (l) => l.inv.nome },
-    { key: 'taxa', label: 'Rende', map: (l) => rotuloTaxa(l.inv.taxa, l.inv.indexador) },
-    { key: 'aportes', label: 'Aportes', tipo: 'numero', map: (l) => l.aportes },
-    { key: 'aplicado', label: 'Aplicado', tipo: 'dinheiro', map: (l) => l.aplicado / 100 },
-    { key: 'vale', label: 'Vale hoje', tipo: 'dinheiro', map: (l) => l.vale / 100 },
-    { key: 'rendeu', label: 'Rendeu', tipo: 'dinheiro', map: (l) => l.rendeu / 100 },
-    { key: 'ano', label: 'Ao ano ≈ (%)', tipo: 'numero', map: (l) => (l.aoAno === null || l.aoAno === undefined ? '' : Math.round(l.aoAno * 10000) / 100) },
-    { key: 'peso', label: 'Peso (%)', tipo: 'numero', map: (l) => Math.round(l.peso * 10000) / 100 },
-    { key: 'venc', label: 'Próximo vencimento', tipo: 'data', map: (l) => l.proximoVencimento ?? '' },
-  ]);
-
-  // uma TABELA (e não uma grade de divs): a animação de recolher (`useLinhasAnimadas`) anda nos `<tr data-linha>`; a caixa
-  // dela é o miolo na altura do conteúdo, nunca a que rola (que tem a altura do bloco)
-  const TD = 'px-3';
-  const linha = ({ linha: x, estado }) => {
-    const attrs = atributosLinha(x.id, estado);
-    if (x.tipo === 'grupo') {
-      const { g } = x;
-      const aberto = !fechadas.has(g.id);
-      const cor = cores[g.nome];
-      const td = `${TD} h-[40px] border-b border-gray-200 bg-hx-f3f4f6 text-right text-[13px] font-bold tabular-nums text-gray-900`;
-      return (
-        <tr key={x.id} {...attrs} onClick={() => alternar(g.id)} className="cursor-pointer">
-          <td className={`${td} relative !text-left`}>
-            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-[3px]" style={{ background: cor }} />
-            <span className="flex min-w-0 items-center gap-2">
-              <Seta aberto={aberto} onClick={(e) => { e.stopPropagation(); alternar(g.id); }} rotulo={aberto ? `Recolher ${g.nome}` : `Abrir ${g.nome}`} />
-              <span className="truncate text-[13.5px]">{g.nome}</span>
-              <span className="shrink-0 text-[12px] font-normal text-gray-500">{g.linhas.length} {g.linhas.length === 1 ? 'investimento' : 'investimentos'}</span>
-            </span>
-          </td>
-          <td className={td} />
-          <td className={td}>{formatBRL(g.t.aplicado)}</td>
-          <td className={td}>{formatBRL(g.t.vale)}</td>
-          <td className={td}><Rendeu v={g.t.rendeu} de={g.t.aplicado} /></td>
-          <td className={td}>{pctTexto(g.t.aoAno, 1)}</td>
-          <td className={td}><Peso peso={g.t.peso} cor={cor} /></td>
-          <td className={td} /><td className={td} />
-        </tr>
-      );
-    }
-    const { l } = x;
-    const td = `${TD} h-[38px] border-b border-gray-100 text-right tabular-nums`;
-    return (
-      <tr key={x.id} {...attrs} className="group/linha text-[12.5px] font-medium text-gray-800 transition-colors hover:bg-gray-50">
-        <td className={`${td} !text-left`}>
-          <span className="flex min-w-0 items-baseline gap-1.5 pl-[28px]">
-            <span className="truncate">{l.inv.nome}</span>
-            <span className="shrink-0 text-[12px] font-normal text-gray-500">· {l.aportes} {l.aportes === 1 ? 'aporte' : 'aportes'}</span>
-          </span>
-        </td>
-        <td className={`${td} truncate !text-left font-normal text-gray-600`}>{rotuloTaxa(l.inv.taxa, l.inv.indexador)}</td>
-        <td className={td}>{formatBRL(l.aplicado)}</td>
-        <td className={td}>{formatBRL(l.vale)}</td>
-        <td className={td}><Rendeu v={l.rendeu} de={l.aplicado} /></td>
-        <td className={td}>{pctTexto(l.aoAno, 1)}</td>
-        <td className={td}><Peso peso={l.peso} cor={cores[l.inv.instituicao.trim()]} /></td>
-        <td className={`${td} text-[12px] font-normal text-gray-500`}>
-          {l.proximoVencimento ? dataCurta(l.proximoVencimento) : l.inv.resgate === 'diaria' ? 'resgate diário' : '—'}
-        </td>
-        <td className={`${TD} border-b border-gray-100 !pl-0`}>{onAbrir && <AcaoNaLinha rotulo="Abrir na Renda fixa" onClick={() => onAbrir(l.inv)} />}</td>
-      </tr>
-    );
-  };
-  const th = 'sticky top-0 z-10 h-[32px] border-b border-gray-200 bg-hx-f9fafb px-3 text-[10.5px] font-semibold uppercase tracking-wide';
-  const tf = 'sticky bottom-0 z-10 h-[42px] border-t border-gray-200 bg-hx-f9fafb px-3 text-right text-[14px] font-bold tabular-nums text-gray-900';
-
-  return (
-    <section className="card flex flex-col overflow-hidden p-5">
-      <TituloBloco titulo="Cada investimento" sub="pela instituição, como na carteira: o peso, quanto rendeu e quanto rende por ano (a taxa equivalente pela idade do dinheiro)"
-        extra={(
-          <CaixaIcones>
-            <BotaoIcone rotulo={tudoAberto ? 'Recolher tudo' : 'Expandir tudo'} onClick={() => setFechadas(tudoAberto ? new Set(grupos.map((g) => g.id)) : new Set())}>
-              <IconExpandirTudo fechar={tudoAberto} />
-            </BotaoIcone>
-            <BotaoIcone rotulo="Exportar CSV" onClick={exportar}><IcoBaixar /></BotaoIcone>
-            {onInvestimentos && <BotaoIcone rotulo="Abrir na Renda fixa" onClick={onInvestimentos}><IcoAbrir /></BotaoIcone>}
-          </CaixaIcones>
-        )} />
-      <div className="mt-1 min-h-0 overflow-auto rounded-[8px] border border-gray-200 [scrollbar-gutter:stable]">
-        <div ref={caixaRef}>
-          <table className="w-full min-w-[1120px] table-fixed border-separate border-spacing-0">
-            <colgroup>
-              <col /><col className="w-[124px]" /><col className="w-[120px]" /><col className="w-[124px]" /><col className="w-[156px]" />
-              <col className="w-[84px]" /><col className="w-[150px]" /><col className="w-[110px]" /><col className="w-[44px]" />
-            </colgroup>
-            <thead>
-              <tr>
-                {COLUNAS_TAB.map((c) => (
-                  <th key={c.k} className={`${th} ${c.esq ? 'text-left' : 'text-right'}`}>
-                    <button type="button" onClick={() => clicar(c.k)}
-                      className={`uppercase tracking-wide transition-colors hover:text-gray-800 ${ordem?.k === c.k ? 'text-gray-800' : 'text-gray-500'}`}>
-                      {c.rotulo}{ordem?.k === c.k ? (ordem.dir > 0 ? ' ↑' : ' ↓') : ''}
-                    </button>
-                  </th>
-                ))}
-                <th className={th} aria-label="Ações" />
-              </tr>
-            </thead>
-            <tbody>{desenhadas.map(linha)}</tbody>
-            <tfoot>
-              <tr data-segue="">
-                <td className={`${tf} !text-left`}>Total <span className="ml-1 text-[12px] font-medium text-gray-500">{linhas.length} {linhas.length === 1 ? 'investimento' : 'investimentos'}</span></td>
-                <td className={tf} />
-                <td className={tf}>{formatBRL(total.aplicado)}</td>
-                <td className={tf}>{formatBRL(total.vale)}</td>
-                <td className={tf}><Rendeu v={total.rendeu} de={total.aplicado} /></td>
-                <td className={tf}>{pctTexto(total.aoAno, 1)}</td>
-                <td className={tf} /><td className={tf} /><td className={tf} />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
-    </section>
   );
 }
