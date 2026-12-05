@@ -464,10 +464,11 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   quieto com o ícone (`ResgateDiario`).
 - O IR E OS VENCIMENTOS NO PATRIMÔNIO (05/12/2026, os mockups "Patrimônio · IR, vencimentos e cada investimento" e,
   depois, "Patrimônio · IR, vencimentos e o cabeçalho dos blocos", a pedido: as listas só no ampliado).
-  O CABEÇALHO É UM TRILHO SÓ (a opção A): o seletor e os ícones na MESMA pílula, separados por um fio — `CaixaIcones`
-  (`BlocosPatrimonio.jsx`; com `abas`/`valor`/`onChange` é a `AbasPilula` com o `depois`; sem, a casca só com os ícones) e
-  `BotaoIcone` (acende no hover como um segmento): ↗ abrir na Renda fixa · ⤢ ampliar. Também nos Indicadores (o `seletor`
-  do `Bloco`: o ⤢ entra no trilho do último seletor; altura 26). SEM EXPORTAR no bloco (a pedido); o CSV fica no ampliado.
+  OS ÍCONES DO CANTO SOLTOS, COMO NO GESTOR (a pedido, depois de experimentar a opção A, "um trilho só", com os ícones dentro
+  da pílula: "prefiro esses botões soltos"): a pílula do seletor e, ao lado, os ícones cinza, sem caixa, o fundo só no hover
+  — `CaixaIcones` (`BlocosPatrimonio.jsx`; com `abas`/`valor`/`onChange` desenha o seletor antes) e `BotaoIcone`: ↗ abrir na
+  Renda fixa · ⤢ ampliar. Também nos Indicadores (o `seletor` do `Bloco`, altura 26). SEM EXPORTAR no bloco (a pedido); o
+  CSV fica no ampliado.
   O IR (a opção B, "quanto cai se esperar"): o IR de hoje grande (e o IOF), UMA BARRA com onde está o dinheiro pela
   alíquota (a legenda acende junto), as COLUNAS do imposto se resgatasse hoje / em 30 dias / 3 / 6 meses / 1 ano sobre o que
   JÁ rendeu (`irSeEsperar` em lib/patrimonio.js, testada: a alíquota e o IOF pela idade no marco; a cor é a alíquota com
@@ -670,7 +671,7 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   `components/indicadores/GraficosIndicadores.jsx` (`GraficoLinhas`, `ColunasMes`: SVG na largura MEDIDA, o balão do app).
 - NO JEITO DO APP (05/12/2026, o mesmo mockup, a pedido: os gráficos "destoavam do resto do app"): a LEGENDA É CONTROLE em
   todo bloco (`LegendaSeries` + `useDestaqueSeries`: o hover acende, o clique fixa; os gráficos recebem `opSerie`), o hover
-  das colunas deixa as outras a 40%, e no canto de cada bloco SÓ O ⤢ (no trilho do seletor, quando há; o pop-up com o mesmo bloco; SEM CSV nos gráficos, a
+  das colunas deixa as outras a 40%, e no canto de cada bloco SÓ O ⤢ (solto, ao lado do seletor; o pop-up com o mesmo bloco; SEM CSV nos gráficos, a
   pedido; `CaixaIcones`/`BotaoIcone` exportados de `BlocosPatrimonio.jsx`). A SELIC com o período 2 · 5 · 10 anos
   (`indicadores_selic_periodo`; o SGS diário aceita até 10 anos) e a FAIXA DA META DE INFLAÇÃO em degraus por ano
   (`metaDeInflacao`/`faixaDaMeta`: 4,5 ± 2 até 2016 … 3 ± 1,5 desde 2024); as MOEDAS com 30 dias · 12 meses · 5 anos e "Em

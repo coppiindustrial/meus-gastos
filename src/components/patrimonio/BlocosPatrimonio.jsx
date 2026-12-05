@@ -109,16 +109,21 @@ export function AgoraPatrimonio({ historico, proximos, quedas, onHistorico, onPr
 }
 
 // ------------------------------------------------------------ o canto dos blocos
-// O CABEÇALHO DOS BLOCOS É UM TRILHO SÓ (05/12/2026, a opção A do mockup "Patrimônio · IR, vencimentos e o cabeçalho
-// dos blocos", a pedido: a caixa de ícones com borda própria destoava da pílula "Próximos | Histórico" ao lado): o seletor
-// e os ícones moram na MESMA pílula (a casca da `AbasPilula` e do `Trilho` dos filtros), separados por um fio, e o ícone
-// acende no hover como um segmento. Sem seletor, a pílula só com os ícones. `abas`/`valor`/`onChange` = o seletor;
-// `altura` = a do trilho (30 no Patrimônio, 26 nos Indicadores). O nome de cada ícone no tooltip — ↗ abrir na Renda fixa ·
-// ⤢ o ampliado. SEM EXPORTAR no bloco (a pedido; o CSV fica no ampliado).
-const BTN = 'relative z-10 flex w-[28px] shrink-0 items-center justify-center rounded-[5px] text-gray-500 transition-colors hover:bg-realce hover:text-gray-900';
+// OS ÍCONES DO CANTO SOLTOS, COMO NO GESTOR (05/12/2026, a pedido — depois de experimentar o "trilho só", com os ícones
+// dentro da pílula: "prefiro esses botões soltos, como é no gestor integrado"): o seletor é a pílula, e os ícones vêm AO
+// LADO, cinza, sem caixa, com o fundo só no hover (o nome no tooltip) — ↗ abrir na Renda fixa · ⤢ o ampliado.
+// `abas`/`valor`/`onChange` = o seletor que vem antes; `altura` = a dele e a dos ícones (30 no Patrimônio, 26 nos
+// Indicadores). SEM EXPORTAR no bloco (a pedido; o CSV fica no ampliado).
+const BTN = 'flex w-[30px] shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 active:bg-gray-200';
 export function CaixaIcones({ children, abas, valor, onChange, altura = 30, lembrar }) {
-  if (abas) return <AbasPilula abas={abas} valor={valor} onChange={onChange} variante="claro" altura={altura} folga={2} lembrar={lembrar} depois={children} />;
-  return <span className="inline-flex shrink-0 gap-0.5 rounded-[7px] border border-gray-300 bg-hx-f6f7f8" style={{ height: altura, padding: 2 }}>{children}</span>;
+  const icones = <span className="inline-flex shrink-0 gap-0.5" style={{ height: altura }}>{children}</span>;
+  if (!abas) return icones;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-2">
+      <AbasPilula abas={abas} valor={valor} onChange={onChange} variante="claro" altura={altura} folga={2} lembrar={lembrar} />
+      {icones}
+    </span>
+  );
 }
 export const BotaoIcone = ({ rotulo, onClick, children }) => (
   <Tooltip label={rotulo}>

@@ -70,8 +70,8 @@ function usarLembrado(chave, validos, padrao) {
 }
 
 // O bloco: o título, o que ele mostra em cinza, o que fica à direita e o ⤢ (no ampliado, sem o título — é o do pop-up — e
-// sem o cartão). `seletor` ({ abas, valor, onChange }) é o último seletor: o ⤢ entra NO TRILHO DELE (05/12/2026, "um
-// trilho só", como no Patrimônio); sem seletor, o ⤢ num trilho só dele.
+// sem o cartão). `seletor` ({ abas, valor, onChange }) é o último seletor, e o ⤢ vem SOLTO ao lado dele (05/12/2026, como
+// no Patrimônio e no Gestor).
 function Bloco({ titulo, sub, extra, seletor, onAmpliar, naModal = false, children }) {
   const comIcone = onAmpliar && !naModal;
   const icone = <BotaoIcone rotulo="Ampliar" onClick={onAmpliar}><IcoAmpliar /></BotaoIcone>;

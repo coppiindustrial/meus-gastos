@@ -51,12 +51,9 @@ import { useLayoutEffect, useRef } from 'react';
 // cada aba (a Carteira e a lista ao lado desenham cada uma a sua), então trocar de aba MONTA uma pílula nova — que nascia
 // já no lugar, sem o deslize que a dos Gastos fixos (que não remonta) tem. Com `lembrar`, a pílula guarda a aba em que
 // estava; a que nasce de novo com o mesmo nome e outra aba parte da de antes e DESLIZA até a nova.
-//
-// `depois` (05/12/2026, Meus Gastos: o cabeçalho dos blocos do Patrimônio, a opção A "um trilho só"): o que vem DENTRO do
-// trilho depois das abas, separado por um fio — os ícones de abrir e ampliar do bloco, que assim leem como segmentos.
 const ULTIMA = new Map();
 export default function AbasPilula({
-  abas, valor, onChange, className = '', variante = 'grafite', cheia = false, altura, folga = 3, qtdSolta = false, lembrar, depois,
+  abas, valor, onChange, className = '', variante = 'grafite', cheia = false, altura, folga = 3, qtdSolta = false, lembrar,
 }) {
   const btnRefs = useRef({});
   const indRef = useRef(null);
@@ -213,7 +210,6 @@ export default function AbasPilula({
               : `${a.label} (${a.qtd})`}
         </button>
       ))}
-      {depois && <><span aria-hidden="true" className="relative z-10 mx-1 h-4 w-px shrink-0 self-center bg-gray-300" />{depois}</>}
     </div>
   );
 }
