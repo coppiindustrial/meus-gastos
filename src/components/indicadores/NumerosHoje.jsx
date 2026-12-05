@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import AbasPilula from '../AbasPilula.jsx';
 import Variacao from '../graficos/Variacao.jsx';
 import { CartaoKpi, ICONES } from '../graficos/CartoesResumo.jsx';
-import { CirculoMais } from '../icons.jsx';
+import { CirculoMais, IconLapis } from '../icons.jsx';
 import { varCor } from '../../lib/varCor.js';
 import {
   ALTURAS, CATALOGO_NUMEROS, GRUPOS_NUMEROS, LARGURAS, curvasDe, moverNumero, numeroDoCatalogo, posicionar,
@@ -75,7 +75,7 @@ function Cartao({ n, alto }) {
 
 // ------------------------------------------------------------ a grade
 // `numeros`: [{ def, opcao, valor, valorTxt, sub, variacao, curva, formatar, tituloBalao }] na ordem · `movel` · `onEditar(gaveta)`:
-// entra na edição (o "Escolher os números" do bloco vazio; as outras portas são da página) · `edicao`: { rasc, setRasc, todos, onPadrao, onCancelar, onConcluir } enquanto edita.
+// entra na edição (o ✎ e o "+" do hover) · `edicao`: { rasc, setRasc, todos, onPadrao, onCancelar, onConcluir } enquanto edita.
 export function NumerosHoje({ numeros, movel = false, onEditar, edicao = null }) {
   const caixa = useRef(null);
   const [largura, setLargura] = useState(0);
@@ -91,6 +91,8 @@ export function NumerosHoje({ numeros, movel = false, onEditar, edicao = null })
   const cols = movel ? 2 : vagasNaLargura(largura || 1200, 150, VAO);
   const itens = numeros.map((n) => ({ id: n.def.id, w: n.opcao.w, h: movel ? 1 : n.opcao.h }));
   const grade = posicionar(itens, cols);
+  // o "+" quieto (fora da edição) só onde há um buraco na última linha: não muda a altura do bloco
+  const temBuraco = grade.fim.y < grade.linhas;
 
   const [sel, setSel] = useState(null);
   const [gaveta, setGaveta] = useState(false);
@@ -170,7 +172,7 @@ export function NumerosHoje({ numeros, movel = false, onEditar, edicao = null })
   const selecionado = sel ? numeros.find((n) => n.def.id === sel) : null;
 
   return (
-    <div ref={caixa} className="relative transition-[padding] duration-200" style={folga ? { paddingRight: folga } : undefined}>
+    <div ref={caixa} className="group/num relative transition-[padding] duration-200" style={folga ? { paddingRight: folga } : undefined}>
       {editando && (
         <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[10px] border border-gray-300 bg-white px-3.5 py-1.5">
           <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
@@ -210,16 +212,23 @@ export function NumerosHoje({ numeros, movel = false, onEditar, edicao = null })
             </div>
           );
         })}
-        {editando && (
-          <button type="button" onClick={() => setGaveta(true)}
-            onDragOver={(e) => { e.preventDefault(); setAlvo({ fim: true }); }}
-            className={`flex min-h-[84px] items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-dashed text-[12.5px] font-medium text-gray-500 transition-colors hover:border-gray-500 hover:text-gray-800 ${
-              alvo?.fim ? 'border-gray-800' : 'border-gray-300'}`}
+        {(editando || (onEditar && temBuraco)) && (
+          <button type="button" onClick={() => (editando ? setGaveta(true) : onEditar(true))}
+            onDragOver={editando ? (e) => { e.preventDefault(); setAlvo({ fim: true }); } : undefined}
+            className={`flex min-h-[84px] items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-dashed text-[12.5px] font-medium text-gray-500 transition-[opacity,border-color] hover:border-gray-500 hover:text-gray-800 ${
+              editando ? (alvo?.fim ? 'border-gray-800' : 'border-gray-300') : 'border-gray-300 opacity-0 focus-visible:opacity-100 group-hover/num:opacity-100'}`}
             style={celula({ ...grade.fim, w: 1, h: 1 })}>
             <CirculoMais subir={false} /> Acrescentar
           </button>
         )}
       </div>
+
+      {!editando && onEditar && (
+        <button type="button" onClick={() => onEditar(false)}
+          className="absolute -top-3 right-2 z-[5] inline-flex h-6 items-center gap-1.5 rounded-full border border-gray-300 bg-white px-2.5 text-[11.5px] font-medium text-gray-700 opacity-0 shadow-sm transition-opacity hover:bg-gray-50 focus-visible:opacity-100 group-hover/num:opacity-100">
+          <IconLapis className="h-[12px] w-[12px]" /> Personalizar os números
+        </button>
+      )}
 
       {editando && selecionado && (
         <Ajuste n={selecionado} cols={cols} ids={edicao.rasc.ids} onFechar={() => setSel(null)}
