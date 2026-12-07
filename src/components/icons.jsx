@@ -94,6 +94,19 @@ export function IconAjustes({ className = 'h-[14px] w-[14px]' }) {
   );
 }
 
+// As PREFERÊNCIAS das notificações (07/12/2026, o do Gestor): três réguas com o botão de cada uma (à direita, à esquerda,
+// à direita). A linha PARA antes do botão (não passa por trás), então não precisa do preenchimento branco do
+// `IconAjustes` e vale nos dois temas. A engrenagem de traço saía torta em 16px.
+export function IconPreferencias({ className = 'h-[14px] w-[14px]' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h11M19 18h1" />
+      <circle cx="14" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="17" cy="18" r="2" />
+    </svg>
+  );
+}
+
 // Chevron SIMPLES — o gatilho de "isto abre". Aponta para baixo em repouso e gira (`rotate-180` ou
 // `-rotate-90`, conforme a tela) quando aberto.
 //

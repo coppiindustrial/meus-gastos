@@ -27,7 +27,7 @@ test('o reaplicado marcado "conferir" é um aviso a fazer; conferido vai para os
   const c = r.avisos.find((a) => a.tipo === 'conferir');
   assert.equal(c.chave, 'conferir:a2');
   assert.equal(c.aba, 'fazer');
-  assert.match(c.sub, /10\.482,17/);
+  assert.match(c.destaque, /10\.482,17/);
   assert.equal(c.de.id, 'a1');
   // o de antes, já reaplicado, não vira "venceu"
   assert.equal(r.avisos.filter((a) => a.tipo === 'venceu').length, 0);
@@ -121,5 +121,5 @@ test('proventos dos últimos 7 dias, o anunciado fica de fora', () => {
   };
   const r = avisosDosProventos(dados, HOJE);
   assert.deepEqual(r.map((a) => a.chave), ['provento:p1']);
-  assert.match(r[0].sub, /US\$ 7,00/);
+  assert.match(r[0].destaque, /US\$ 7,00/);
 });

@@ -495,6 +495,16 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   `/investimentos?inv=&aporte=&editar=1` abre o Editar aporte —; o vencimento: "Visto" / "Ver na Renda fixa"; os de
   contagem: "Lançar…", "Importar…", "Revisar…"; "Arquivar"). Clicar no aviso o marca lido e leva à tela (a linha acesa).
   No celular, a folha de baixo, só a bolinha e o clique.
+  O DESENHO É O DO GESTOR MEDIDO NO PIXEL (07/12/2026, o mockup "Notificações · igual à do Gestor", a pedido: "deixe
+  exatamente igual"; conferido sobrepondo as capturas): o título 15px numa faixa de 56px, as abas 12px em 36px com o
+  número de novos numa bolinha de 17px e o sublinhado da aba inteira, os filtros numa faixa própria de 32px mais escura,
+  linhas fortes entre as faixas e finas entre os avisos, o novo um tom acima do lido, a bolinha de 7px NA COR DA ÁREA
+  (`PONTO`; a lida é um anel), o ícone de 22px, só o assunto em semibold, na linha de baixo o `destaque` do aviso (o
+  número que importa, em azul-esverdeado: o valor, a data) e o quando numa coluna de 80px; as AÇÕES só no hover (ou com o
+  foco dentro). As cores são as variáveis `--n-*` da `.notif` (index.css): o escuro é o do Gestor; o claro, os degraus
+  invertidos. AS PREFERÊNCIAS SÃO UMA TELA PRÓPRIA (o ícone das três réguas, `IconPreferencias`; a engrenagem saiu): trocam
+  a gaveta inteira ("‹ Preferências", sem abas nem filtros), entrando da direita (`.notif-vem-dir`); a seta ou o Esc
+  voltam à lista, que entra pela esquerda.
 - OS AVISOS NÃO SÃO GUARDADOS: saem do que o app já sabe (`lib/notificacoes.js`, testada em `test/notificacoes.test.js`) —
   A FAZER: o reaplicado marcado `conferir`, o vencimento que voltou para a conta nos 30 dias sem o `vencimento_visto`, o
   vencido de um investimento que reaplica e ainda não tem o aporte novo ("o app reaplica ao abrir a Renda fixa": a

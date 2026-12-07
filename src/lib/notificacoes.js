@@ -80,14 +80,14 @@ export function avisosDaRendaFixa({ cadastro = [], aportes = [], resgates = [] }
         out.push({
           chave: `conferir:${ap.id}`, tipo: 'conferir', area: 'rf', aba: 'fazer', data: ap.data,
           forte: `O app reaplicou o ${i.nome}`, resto: ' · confira com o banco',
-          sub: `${formatBRL(Number(ap.valor_centavos))}${ap.vencimento ? ` · vence ${formatDate(ap.vencimento)}` : ''}`,
+          destaque: formatBRL(Number(ap.valor_centavos)), sub: ap.vencimento ? `vence ${formatDate(ap.vencimento)}` : 'reaplicado pelo app',
           citacao: `Venceu em ${formatDate(ap.data)}: o app reaplicou o valor do dia menos o IR. Compare o valor aplicado e o vencimento com o banco.`,
           link: linkAporte(ap), inv: i, ap, de,
         });
       } else if ('conferir' in ap && diasEntre(ap.data, hoje) <= DIAS_ARQUIVO) {
         resolvidos.push({
           chave: `conferir:${ap.id}`, tipo: 'conferir', area: 'rf', data: ap.data, forte: `${i.nome} reaplicado`, resto: ' · conferido',
-          sub: `${formatBRL(Number(ap.valor_centavos))}${ap.vencimento ? ` · vence ${formatDate(ap.vencimento)}` : ''}`, link: linkAporte(ap), inv: i, ap,
+          destaque: formatBRL(Number(ap.valor_centavos)), sub: ap.vencimento ? `vence ${formatDate(ap.vencimento)}` : 'reaplicado pelo app', link: linkAporte(ap), inv: i, ap,
         });
       }
     }
@@ -102,13 +102,13 @@ export function avisosDaRendaFixa({ cadastro = [], aportes = [], resgates = [] }
         out.push({
           chave: `reaplicar:${ap.id}`, tipo: 'venceu', area: 'rf', aba: 'fazer', data: v,
           forte: `O ${i.nome} venceu`, resto: ' · o app reaplica ao abrir a Renda fixa',
-          sub: `aporte de ${formatDate(doDeposito(ap))}`, link: linkAporte(ap), inv: i, ap, reaplicar: true,
+          destaque: formatDate(v), sub: `aporte de ${formatDate(doDeposito(ap))}`, link: linkAporte(ap), inv: i, ap, reaplicar: true,
         });
       } else if ('vencimento_visto' in ap && dias <= DIAS_AVALIAR) {
         const item = {
           chave: `venceu:${ap.id}`, tipo: 'venceu', area: 'rf', aba: 'fazer', data: v,
           forte: `O ${i.nome} venceu`, resto: ' e voltou para a conta',
-          sub: `aporte de ${formatDate(doDeposito(ap))} · livre desde ${formatDate(v)}`, link: linkAporte(ap), inv: i, ap,
+          destaque: formatDate(v), sub: `aporte de ${formatDate(doDeposito(ap))}`, link: linkAporte(ap), inv: i, ap,
         };
         if (ap.vencimento_visto) resolvidos.push({ ...item, resto: ' e voltou para a conta · visto' });
         else out.push(item);
@@ -121,8 +121,8 @@ export function avisosDaRendaFixa({ cadastro = [], aportes = [], resgates = [] }
       const reaplica = i.no_vencimento === 'reaplica' && !ap.nao_reaplicar;
       out.push({
         chave: `vence:${ap.id}`, tipo: 'vence', area: 'rf', aba: 'saber', data: v,
-        forte: `O ${i.nome} vence ${diasEntre(hoje, v) === 1 ? 'amanhã' : `em ${diasEntre(hoje, v)} dias`}`, resto: ` (${formatDate(v)})`,
-        sub: `aporte de ${formatDate(doDeposito(ap))} · ${reaplica ? 'o app reaplica' : 'volta para a conta'}`, link: linkAporte(ap), inv: i, ap,
+        forte: `O ${i.nome} vence ${diasEntre(hoje, v) === 1 ? 'amanhã' : `em ${diasEntre(hoje, v)} dias`}`, resto: '',
+        destaque: formatDate(v), sub: `aporte de ${formatDate(doDeposito(ap))} · ${reaplica ? 'o app reaplica' : 'volta para a conta'}`, link: linkAporte(ap), inv: i, ap,
       });
     }
     // O IR QUE CAI E O IOF QUE ZERA (agrupados por investimento e dia)
@@ -149,9 +149,9 @@ export function avisosDaRendaFixa({ cadastro = [], aportes = [], resgates = [] }
     const em = diasEntre(hoje, g.data) === 1 ? 'amanhã' : `em ${diasEntre(hoje, g.data)} dias`;
     out.push(g.tipo === 'ir'
       ? { chave, tipo: 'ir', area: 'rf', aba: 'saber', data: g.data, forte: `O IR ${de} cai para ${fmtPct(g.para)}`, resto: ` ${em}`,
-        sub: `a partir de ${formatDate(g.data)}: resgatar depois paga menos`, link: linkAporte(g.aportes[0]), inv: g.inv, ap: g.aportes[0] }
+        destaque: formatDate(g.data), sub: 'resgatar depois paga menos', link: linkAporte(g.aportes[0]), inv: g.inv, ap: g.aportes[0] }
       : { chave, tipo: 'iof', area: 'rf', aba: 'saber', data: g.data, forte: `O IOF ${de} zera`, resto: ` ${em}`,
-        sub: `a partir de ${formatDate(g.data)}: o resgate deixa de pagar IOF`, link: linkAporte(g.aportes[0]), inv: g.inv, ap: g.aportes[0] });
+        destaque: formatDate(g.data), sub: 'o resgate deixa de pagar IOF', link: linkAporte(g.aportes[0]), inv: g.inv, ap: g.aportes[0] });
   });
   return { avisos: out, resolvidos };
 }
@@ -178,7 +178,7 @@ export function avisosDosProventos(dados, hoje) {
     return {
       chave: `provento:${p.id}`, tipo: 'provento', area: 'rv', aba: 'saber', data: p.data,
       forte: `${a?.ticker ?? 'Um ativo'} pagou ${NOME_PROV[p.provento] ?? 'um provento'}`, resto: '',
-      sub: `${valor} líquido · ${formatDate(p.data)}`, link: '/renda-variavel',
+      destaque: valor, sub: `líquido · ${formatDate(p.data)}`, link: '/renda-variavel',
     };
   });
 }

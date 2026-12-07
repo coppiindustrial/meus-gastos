@@ -211,7 +211,7 @@ export default function LayoutMovel({ children }) {
       </PainelMovel>
 
       <PainelMovel aberto={avisos} onFechar={() => setAvisos(false)} lado="baixo" rotulo="Notificações"
-        className="flex h-[80dvh] flex-col bg-white pt-2 shadow-xl">
+        className="notif flex h-[80dvh] flex-col bg-white pt-2 shadow-xl">
         <h2 className="px-5 pb-2 text-[17px] font-bold text-gray-900">Notificações</h2>
         {avisos && <ConteudoNotificacoes n={notif} onFechar={() => setAvisos(false)} movel />}
       </PainelMovel>
