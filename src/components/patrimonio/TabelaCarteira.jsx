@@ -347,8 +347,8 @@ export default function TabelaCarteira({ carteira, hoje, movel, acoes, mostrarEn
                 {antigo ? `já estava aplicado${ap.aplicado_em ? ` · banco em ${formatDate(ap.data).slice(0, 5)}` : ''}` : `${pos.idade} ${pos.idade === 1 ? 'dia' : 'dias'}${ap.reaplicado_de ? ' · reaplicado' : ''}`}
               </span>
               {ap.conferir && (acoes ? (
-                <Tooltip label="O app lançou sozinho no vencimento: confira o valor com o banco e salve">
-                  <button type="button" onClick={() => acoes.editar(l.item)} className="self-center"><Etiqueta tom="ambar">conferir</Etiqueta></button>
+                <Tooltip label="O app reaplicou sozinho no vencimento: o que conferir">
+                  <button type="button" onClick={(e) => (acoes.conferir ? acoes.conferir(l.item, e.currentTarget) : acoes.editar(l.item))} className="self-center"><Etiqueta tom="ambar">conferir</Etiqueta></button>
                 </Tooltip>
               ) : <span className="self-center"><Etiqueta tom="ambar">conferir</Etiqueta></span>)}
             </span>

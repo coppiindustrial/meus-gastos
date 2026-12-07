@@ -5,9 +5,11 @@ import { FaixaProvider, Trilho, DivisorFaixa, LimparFiltros } from '../filtros/F
 import { SegMulti, SegUnico } from '../filtros/Segmentos.jsx';
 import { IconLapis, IconLixeira } from '../icons.jsx';
 import { CORES_INSTITUICAO } from './TabelaCarteira.jsx';
+import BalaoConferir from './BalaoConferir.jsx';
 import { formatBRL } from '../../lib/dinheiro.js';
 import { formatDate } from '../../lib/format.js';
-import { dataDoDeposito, instituicoesEmOrdem, movimentosDaCarteira, pagaIOF, pagaIR, totaisDosMovimentos } from '../../lib/carteira.js';
+import { dataDoDeposito, diasEntre, instituicoesEmOrdem, movimentosDaCarteira, pagaIOF, pagaIR, totaisDosMovimentos } from '../../lib/carteira.js';
+import { DIAS_AVALIAR } from '../../lib/notificacoes.js';
 
 // AS MOVIMENTAÇÕES DA RENDA FIXA (16/11/2026, a opção A do mockup "Histórico da renda fixa", com as recomendadas): a aba ao
 // lado da Carteira. Tudo o que entrou e saiu, do mais novo para o mais antigo e separado por mês (a faixa do mês com o que
@@ -16,6 +18,12 @@ import { dataDoDeposito, instituicoesEmOrdem, movimentosDaCarteira, pagaIOF, pag
 // Cada linha: o que entrou, o que saiu, o IR e o IOF, o que chegou na conta e o que FICOU no investimento no fim do dia.
 // No hover, EDITAR (o aporte abre o "Editar aporte"; o resgate, o pop-up dele preenchido) e EXCLUIR. Contas em
 // `movimentosDaCarteira` (lib/carteira.js, testada).
+// O QUE CONFERIR (07/12/2026, a opção B do mockup "Renda fixa · notificações, conferir e a contagem"): a marca "conferir" do
+// reaplicado e a "avaliar" do vencimento que voltou para a conta (nos 30 dias, até o visto) são BOTÕES que abrem o
+// `BalaoConferir` (a conta do app, "Está certo", o valor do banco, "Visto"); "Só o que falta · N" no alto filtra os dois.
+// O número da pílula "Movimentações" é o mesmo (`pendentesDaRendaFixa`).
+export const MARCA_AMBAR = 'inline-flex h-[20px] shrink-0 items-center gap-1 rounded-[6px] border border-amber-300 bg-amber-50 px-1.5 text-[10.5px] font-semibold text-amber-700 transition-colors hover:border-amber-400 hover:bg-amber-100';
+const Seta = () => <svg viewBox="0 0 24 24" className="h-[9px] w-[9px]" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
 const TIPOS = [{ value: 'entrou', label: 'Aportes' }, { value: 'resgate', label: 'Resgates' }, { value: 'vencimento', label: 'Vencimentos' }];
 const GRUPO = { aporte: 'entrou', antigo: 'entrou', resgate: 'resgate', venceu: 'vencimento', reaplicado: 'vencimento' };
 const ROTULO = { aporte: 'Aporte', antigo: 'Já estava aplicado', resgate: 'Resgate', venceu: 'Venceu', reaplicado: 'Reaplicado' };
@@ -38,8 +46,10 @@ function detalhe(m) {
   return `do aporte de ${formatDate(dataDoDeposito(p.ap))}${p.r.tudo ? ' · tudo' : ''}`;
 }
 
-export default function ListaMovimentos({ carteira, cadastro, movel, acoes, inicio }) {
+export default function ListaMovimentos({ carteira, cadastro, movel, acoes, inicio, hoje, onFeito }) {
   const [filtroInv, setFiltroInv] = useState([]);
+  const [soFalta, setSoFalta] = useState(false);
+  const [balao, setBalao] = useState(null); // { ancora, modo, item }
   const [filtroTipo, setFiltroTipo] = useState([]);
   const [ano, setAno] = useState('tudo');
   const [abertos, setAbertos] = useState(() => new Set());
@@ -50,9 +60,13 @@ export default function ListaMovimentos({ carteira, cadastro, movel, acoes, inic
     return Object.fromEntries(unicas.map((n, i) => [n, CORES_INSTITUICAO[i % CORES_INSTITUICAO.length]]));
   }, [carteira, cadastro]);
   const porAporte = useMemo(() => new Map(carteira.itens.map((x) => [x.ap.id, x])), [carteira]);
+  // o que pede você: o reaplicado marcado "conferir" e o vencimento que voltou para a conta, ainda sem o visto (30 dias)
+  const pede = (m) => (m.tipo === 'reaplicado' && !!m.ap.conferir) ? 'conferir'
+    : (m.tipo === 'venceu' && 'vencimento_visto' in m.ap && !m.ap.vencimento_visto && hoje && diasEntre(m.data, hoje) <= DIAS_AVALIAR) ? 'avaliar' : null;
+  const qtdFalta = useMemo(() => todos.filter((m) => pede(m)).length, [todos, hoje]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const linhas = useMemo(() => todos.filter((m) => (!filtroInv.length || filtroInv.includes(m.inv.id))
-    && (!filtroTipo.length || filtroTipo.includes(GRUPO[m.tipo])) && (ano === 'tudo' || m.data.slice(0, 4) === ano)), [todos, filtroInv, filtroTipo, ano]);
+  const linhas = useMemo(() => todos.filter((m) => (!soFalta || pede(m)) && (!filtroInv.length || filtroInv.includes(m.inv.id))
+    && (!filtroTipo.length || filtroTipo.includes(GRUPO[m.tipo])) && (ano === 'tudo' || m.data.slice(0, 4) === ano)), [todos, filtroInv, filtroTipo, ano, soFalta, hoje]); // eslint-disable-line react-hooks/exhaustive-deps
   const tot = totaisDosMovimentos(linhas);
   const anos = [...new Set(todos.map((m) => m.data.slice(0, 4)))].sort().reverse();
   const opcoesInv = useMemo(() => {
@@ -62,7 +76,7 @@ export default function ListaMovimentos({ carteira, cadastro, movel, acoes, inic
       itens: cadastro.filter((i) => i.instituicao.trim() === nome && comMov.has(i.id)).map((i) => ({ value: i.id, label: i.nome, grupo: nome })),
     })).filter((g) => g.itens.length);
   }, [cadastro, todos, cor]);
-  const filtrando = filtroInv.length > 0 || filtroTipo.length > 0 || ano !== 'tudo';
+  const filtrando = filtroInv.length > 0 || filtroTipo.length > 0 || ano !== 'tudo' || soFalta;
 
   // os meses, com o que entrou e saiu em cada um (pelos filtros)
   const meses = useMemo(() => {
@@ -94,8 +108,15 @@ export default function ListaMovimentos({ carteira, cadastro, movel, acoes, inic
             <SegUnico id="ano" rotulo="Período" padrao="tudo" mostraPadrao value={ano} onChange={setAno} largura={180}
               opcoes={[{ value: 'tudo', label: 'Todo o histórico' }, ...anos.map((a) => ({ value: a, label: a }))]} />
           </Trilho>
-          <LimparFiltros ativo={filtrando} onClick={() => { setFiltroInv([]); setFiltroTipo([]); setAno('tudo'); }} />
+          <LimparFiltros ativo={filtrando} onClick={() => { setFiltroInv([]); setFiltroTipo([]); setAno('tudo'); setSoFalta(false); }} />
         </FaixaProvider>
+        {(qtdFalta > 0 || soFalta) && (
+          <button type="button" onClick={() => setSoFalta((v) => !v)} aria-pressed={soFalta}
+            className={`inline-flex h-[31px] items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-semibold transition-colors ${soFalta
+              ? 'border-amber-400 bg-amber-100 text-amber-800' : 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'}`}>
+            Só o que falta conferir<span className="tabular-nums">· {qtdFalta}</span>{soFalta && <span aria-hidden="true" className="ml-0.5">✕</span>}
+          </button>
+        )}
         <span className="flex-1" />
         <span className="text-[11.5px] text-gray-400">do mais novo para o mais antigo</span>
       </div>
@@ -157,7 +178,16 @@ export default function ListaMovimentos({ carteira, cadastro, movel, acoes, inic
                                     {m.partes.length} aportes
                                   </button>
                                 ) : <span className="truncate text-[11.5px] text-gray-400">{detalhe(m)}</span>}
-                                {item?.ap.conferir && <span className="inline-flex h-[18px] shrink-0 items-center rounded-[6px] bg-amber-50 px-1.5 text-[10.5px] font-semibold text-amber-700">conferir</span>}
+                                {pede(m) && item && (movel
+                                  ? <span className={MARCA_AMBAR}>{pede(m)}</span>
+                                  : (
+                                    <Tooltip label={pede(m) === 'conferir' ? 'O app reaplicou sozinho: o que conferir' : 'Voltou para a conta: visto ou reaplicar'}>
+                                      <button type="button" className={MARCA_AMBAR} aria-expanded={balao?.item === item}
+                                        onClick={(e) => { const el = e.currentTarget; setBalao((b) => (b?.item === item ? null : { ancora: el, modo: pede(m), item })); }}>
+                                        {pede(m)}<Seta />
+                                      </button>
+                                    </Tooltip>
+                                  ))}
                               </span>
                             </td>
                             <td className={`${td} ${num} text-green-700`}>{m.entrou ? `+${formatBRL(m.entrou)}` : ''}</td>
@@ -208,6 +238,10 @@ export default function ListaMovimentos({ carteira, cadastro, movel, acoes, inic
             </tbody>
           </table>
         </div>
+      )}
+      {balao && (
+        <BalaoConferir ancora={balao.ancora} modo={balao.modo} item={balao.item} itens={carteira.itens} acoes={acoes}
+          onFechar={() => setBalao(null)} onFeito={() => onFeito?.()} />
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-gray-100 px-4 py-2 text-[11.5px] text-gray-500">
         <span>"Ficou no investimento" é o valor dele no fim do dia do movimento, pela conta do CDI de cada dia. O IR e o IOF são os da conta do app: confira com o banco.</span>

@@ -26,6 +26,11 @@ export default function useCarteira() {
     try { setDados(await listarCarteira()); } catch (err) { toast.error(err.message); setDados({ cadastro: [], aportes: [], resgates: [] }); }
   }, [toast]);
   useEffect(() => { carregar(); }, [carregar]);
+  // o sino resolveu um aviso da carteira ("Está certo", "Visto"): relê
+  useEffect(() => {
+    window.addEventListener('meusgastos:carteira', carregar);
+    return () => window.removeEventListener('meusgastos:carteira', carregar);
+  }, [carregar]);
 
   // o CDI desde a partida mais antiga, e no mínimo os DOIS ANOS de
   // antes de hoje: a prévia do "Lançar aporte" faz a conta com este CDI — sem aporte nenhum, ela não tinha CDI (e o

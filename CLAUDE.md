@@ -484,6 +484,42 @@ Supabase: projeto `abofajutoxukbvrfisem`. URL e chave **publishable** em `.env.l
   a acende por 3 s. O bloco passou de 15 para 9 linhas da grade.
 - O EXTRATO do Nubank: RDB e "dinheiro guardado" voltam a ficar só como "Fora: investimento" (não viram aporte).
 
+## Notificações (07/12/2026, o mockup "Renda fixa · notificações, conferir e a contagem": A + B, com o 1 e o 2 do C)
+
+- O SINO, NO JEITO DO GESTOR (a pedido, com o print de lá): na barra lateral entre a lupa e o recolher (também na barra
+  recolhida e no topo estreito; no celular, ao lado da lupa), o número âmbar = os avisos NOVOS do "A fazer". Abre a gaveta à
+  direita (`components/notificacoes/GavetaNotificacoes.jsx`, o `SidePanel` portado): o título com o X, as abas A FAZER ·
+  PARA SABER · ARQUIVADAS, o ··· (marcar todas como lidas) e o ⚙ (o que avisar), os filtros por ÁREA com quantos (Renda
+  fixa, Renda variável, Gastos fixos, Importar, Pendências) e cada aviso com a BOLINHA (cheia = nova; clicar alterna), o
+  ícone redondo da área, o título, a linha cinza, a citação e as AÇÕES (o reaplicado: "Está certo" / "Corrigir o valor…" —
+  `/investimentos?inv=&aporte=&editar=1` abre o Editar aporte —; o vencimento: "Visto" / "Ver na Renda fixa"; os de
+  contagem: "Lançar…", "Importar…", "Revisar…"; "Arquivar"). Clicar no aviso o marca lido e leva à tela (a linha acesa).
+  No celular, a folha de baixo, só a bolinha e o clique.
+- OS AVISOS NÃO SÃO GUARDADOS: saem do que o app já sabe (`lib/notificacoes.js`, testada em `test/notificacoes.test.js`) —
+  A FAZER: o reaplicado marcado `conferir`, o vencimento que voltou para a conta nos 30 dias sem o `vencimento_visto`, o
+  vencido de um investimento que reaplica e ainda não tem o aporte novo ("o app reaplica ao abrir a Renda fixa": a
+  reaplicação só roda onde o `useCarteira` lê), e os três números do menu (fixos, importar, revisar); PARA SABER: vence em
+  7 dias, o IR que cai de faixa e o IOF que zera (em 7 dias, por investimento e dia), o provento dos últimos 7 dias. Sem o
+  CDI: o que precisa da conta do dia fica no balão da tela. `components/notificacoes/useNotificacoes.js` lê a carteira
+  crua, os proventos e o lido, e relê depois de qualquer gravação (`EVENTO_DADOS`).
+- O LIDO E O ARQUIVADO (MIGRATION 038, `notificacoes_lidas`: a CHAVE do aviso — "conferir:<id>", "vence:<id>", "fixos"… —,
+  o `nivel` e `arquivada`; nunca texto nem valor). Nos de contagem o `nivel` é quantos havia ao ler: subiu, volta a ser
+  novo; desceu, o guardado desce junto (`niveisParaBaixar`). As ARQUIVADAS: as que a pessoa arquivou e as resolvidas nos 30
+  dias (o reaplicado conferido, o vencimento visto). Sem a 038, o lido fica no navegador (`notif_lidas`, só chaves) e a
+  gaveta avisa. Os tipos desligados no ⚙ ficam em `notif_desligados`.
+- O AVISO DO WINDOWS (o `Notification` do navegador, ligado no ⚙ — `notif_windows`; a permissão é pedida ao ligar): com uma
+  aba do app aberta, cada aviso novo do "A fazer" sobe UMA vez por navegador (`notif_avisados`, só chaves; na primeira vez,
+  o que já existia não sobe), SEM VALORES no texto (`textoDoAvisoDoSistema`); clicar leva à tela. Com o app fechado, nada
+  (pediria uma função agendada no Supabase e um serviço de e-mail ou push — a opção 3 do mockup, não feita).
+- O "CONFERIR" E O "AVALIAR" VIRARAM BOTÃO (a opção B): a marca âmbar do reaplicado (nas Movimentações e na Carteira) e a do
+  vencimento que voltou para a conta (nas Movimentações) abrem `components/patrimonio/BalaoConferir.jsx`: a conta que o app
+  fez (o valor do dia − o IR e o IOF pela idade = o reaplicado, e o vencimento pelo prazo do cadastro), "Está certo" (tira o
+  `conferir` e marca o de antes visto), o campo "O banco reaplicou" (diferente: "Salvar R$ X" corrige o `valor_centavos`) e
+  "Editar o aporte…"; no avaliar, quanto voltou, "Visto" e "Reaplicar…". Nas Movimentações, "Só o que falta conferir · N"
+  filtra os dois. O NÚMERO na pílula "Movimentações" e ao lado de "Renda fixa" no menu é `pendentesDaRendaFixa` (o
+  rótulo em JSX passa `medida` ao `AbasPilula`, para ela medir de novo). O sino resolvendo um aviso da carteira solta
+  `meusgastos:carteira`, e o `useCarteira` relê.
+
 ## Renda variável (13/11/2026, o mockup "Renda variável", tabela A)
 
 - O QUE É: a Micron direto nos EUA (em dólar), os FIIs e as ações da B3. No menu (até 05/12/2026; hoje o grupo Investimentos), Análises: Patrimônio · Indicadores ·

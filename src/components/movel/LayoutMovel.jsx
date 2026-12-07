@@ -10,6 +10,8 @@ import {
 } from '../../lib/celular.js';
 import PainelMovel from './PainelMovel.jsx';
 import PaletaBusca from '../busca/PaletaBusca.jsx';
+import useNotificacoes from '../notificacoes/useNotificacoes.js';
+import { ConteudoNotificacoes } from '../notificacoes/GavetaNotificacoes.jsx';
 import ErrorBoundary from '../ErrorBoundary.jsx';
 
 // O CASCO DO APP NO CELULAR (04/11/2026, opção A do mockup "Meus Gastos no celular" — SÓ PARA VER), COPIADO do
@@ -54,6 +56,9 @@ export default function LayoutMovel({ children }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const contadores = useContadores(Boolean(user));
+  // O SINO (07/12/2026): a folha das notificações, só para ler (a bolinha e o clique levam à tela; as ações são do computador)
+  const notif = useNotificacoes(Boolean(user), contadores);
+  const [avisos, setAvisos] = useState(false);
   const [gaveta, setGaveta] = useState(false);
   const [folha, setFolha] = useState(false);
   const [busca, setBusca] = useState(false);
@@ -63,7 +68,7 @@ export default function LayoutMovel({ children }) {
   const titulo = atual?.label ?? [...SOLTOS, ...TELAS].find((t) => t.to !== '/' && pathname.startsWith(t.to))?.label ?? 'Minhas finanças';
 
   // Trocar de tela fecha a gaveta e a folha.
-  useEffect(() => { setGaveta(false); setFolha(false); }, [pathname]);
+  useEffect(() => { setGaveta(false); setFolha(false); setAvisos(false); }, [pathname]);
   useEscape(gaveta, () => setGaveta(false));
   useEscape(folha, () => setFolha(false));
 
@@ -118,6 +123,16 @@ export default function LayoutMovel({ children }) {
             <svg viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
             </svg>
+          </button>
+          <button type="button" onClick={() => setAvisos(true)} aria-label={notif.novos ? `Notificações (${notif.novos} novas)` : 'Notificações'}
+            className="toque toque-icone relative flex h-[44px] w-[44px] items-center justify-center rounded-lg text-gray-600">
+            <svg viewBox="0 0 24 24" className="h-[20px] w-[20px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            {notif.novos > 0 && (
+              <span className="absolute right-[5px] top-[6px] grid h-[16px] min-w-[16px] place-items-center rounded-full bg-hx-f59e0b px-[4px] text-[10px] font-bold leading-none"
+                style={{ color: '#1f1600' }}>{notif.novos > 9 ? '9+' : notif.novos}</span>
+            )}
           </button>
           <button type="button" onClick={() => setFolha(true)} aria-label="Menu do usuário" aria-expanded={folha}
             className="toque toque-icone flex h-[44px] w-[44px] items-center justify-center rounded-lg">
@@ -193,6 +208,12 @@ export default function LayoutMovel({ children }) {
           className="toque flex h-[52px] items-center rounded-lg px-2 text-left text-[15px] font-medium text-red-700 active:bg-gray-100">
           Sair
         </button>
+      </PainelMovel>
+
+      <PainelMovel aberto={avisos} onFechar={() => setAvisos(false)} lado="baixo" rotulo="Notificações"
+        className="flex h-[80dvh] flex-col bg-white pt-2 shadow-xl">
+        <h2 className="px-5 pb-2 text-[17px] font-bold text-gray-900">Notificações</h2>
+        {avisos && <ConteudoNotificacoes n={notif} onFechar={() => setAvisos(false)} movel />}
       </PainelMovel>
 
       <PaletaBusca aberto={busca} onFechar={() => setBusca(false)} />

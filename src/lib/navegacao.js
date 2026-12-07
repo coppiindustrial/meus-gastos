@@ -44,7 +44,8 @@ export const GRUPOS = [
       // o PAINEL em cima e as duas carteiras embaixo, como a Visão geral e os Lançamentos (o ↗ dos blocos do Patrimônio leva
       // à Renda fixa, logo abaixo). Renda fixa = o "Investimentos" de antes (13/11/2026), o endereço /investimentos o mesmo.
       { to: '/patrimonio', label: 'Patrimônio' },
-      { to: '/investimentos', label: 'Renda fixa' },
+      // o número: os reaplicados para conferir e os vencimentos para avaliar (07/12/2026, das notificações)
+      { to: '/investimentos', label: 'Renda fixa', contador: 'rendaFixa', dica: 'a conferir' },
       { to: '/renda-variavel', label: 'Renda variável' },
     ],
   },

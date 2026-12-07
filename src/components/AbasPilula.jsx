@@ -71,7 +71,8 @@ export default function AbasPilula({
   // `assinatura` e não `abas` nas dependências: quem chama monta o array no JSX, então ele é novo a
   // cada render do pai e a medição rodaria à toa. O contador entra nela porque um rótulo que muda de
   // largura precisa re-medir — senão a superfície fica curta ou sobra.
-  const assinatura = abas.map((a) => `${a.key}:${a.qtd ?? ''}`).join('|');
+  // `medida`: o rótulo em JSX que muda de largura (o número âmbar da "Movimentações") diz aqui quando mudou
+  const assinatura = abas.map((a) => `${a.key}:${a.qtd ?? ''}:${a.medida ?? ''}`).join('|');
 
   // A ENTRELINHA TEM DE SER ÍMPAR, e é isso que centra o texto na vertical.
   //

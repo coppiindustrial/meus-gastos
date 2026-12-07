@@ -12,6 +12,8 @@ import ModalResgate from '../components/patrimonio/ModalResgate.jsx';
 import ModalResgateInvestimento from '../components/patrimonio/ModalResgateInvestimento.jsx';
 import ModalCadastroCarteira from '../components/patrimonio/ModalCadastroCarteira.jsx';
 import ListaMovimentos from '../components/patrimonio/ListaMovimentos.jsx';
+import BalaoConferir from '../components/patrimonio/BalaoConferir.jsx';
+import { pendentesDaRendaFixa } from '../lib/notificacoes.js';
 import AbasPilula from '../components/AbasPilula.jsx';
 import { lsGet, lsSet } from '../lib/storage.js';
 import AvisoSemTaxas from '../components/patrimonio/AvisoSemTaxas.jsx';
@@ -36,7 +38,12 @@ import { formatDate } from '../lib/format.js';
 // AS MOVIMENTAÇÕES (16/11/2026, a opção A do mockup "Histórico da renda fixa"): a aba ao lado da Carteira, com tudo o que
 // entrou e saiu (`ListaMovimentos`). Lá se EDITA um resgate já feito: o de um aporte abre o `ModalResgate` com ele; o
 // pedido repartido, o `ModalResgateInvestimento` preenchido, e salvar refaz o pedido. A aba é lembrada em `rf_aba`.
-const ABAS = [{ key: 'carteira', label: 'Carteira' }, { key: 'movimentos', label: 'Movimentações' }];
+// O NÚMERO NA PÍLULA "Movimentações" (07/12/2026, a opção B do mockup "Renda fixa · notificações, conferir e a contagem"): os
+// reaplicados para conferir e os vencimentos para avaliar (`pendentesDaRendaFixa`, o mesmo do menu e do sino).
+const abasCom = (n) => [{ key: 'carteira', label: 'Carteira' }, {
+  key: 'movimentos', medida: n, aria: n ? `Movimentações, ${n} a conferir` : undefined,
+  label: n ? <span className="inline-flex items-center gap-1.5">Movimentações<span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-hx-fdf3d9 px-1.5 text-[11px] font-semibold tabular-nums text-hx-9a6f00">{n}</span></span> : 'Movimentações',
+}];
 const ICONE = 'flex h-9 items-center justify-center text-gray-600 transition-colors hover:bg-gray-50 active:bg-gray-200';
 
 export default function Investimentos() {
@@ -57,10 +64,13 @@ export default function Investimentos() {
   // a carteira abre a instituição e o investimento, rola até a linha e a acende. Lido uma vez e tirado do endereço.
   const [params, setParams] = useSearchParams();
   const [realce, setRealce] = useState(null);
+  const [editarDoEndereco, setEditarDoEndereco] = useState(null); // o "Corrigir o valor…" do sino: `&editar=1`
+  const [conferir, setConferir] = useState(null); // o balão do "conferir" da Carteira: { ancora, item }
   useEffect(() => {
     const inv = params.get('inv');
     if (!inv) return;
     setRealce({ inv, aporte: params.get('aporte'), n: Date.now() });
+    if (params.get('editar') && params.get('aporte')) setEditarDoEndereco(params.get('aporte'));
     setAbaEstado('carteira');
     setParams({}, { replace: true });
   }, [params, setParams]);
@@ -78,6 +88,13 @@ export default function Investimentos() {
     );
   }
   const { carteira } = d;
+  if (editarDoEndereco) {
+    const ap = d.aportes.find((a) => a.id === editarDoEndereco);
+    setEditarDoEndereco(null);
+    if (ap && !movel) setAporte({ aporte: ap });
+  }
+  const qtdConferir = pendentesDaRendaFixa({ cadastro: d.cadastro, aportes: d.aportes, resgates: d.resgates }, d.hoje);
+  const ABAS = abasCom(qtdConferir);
   const recarregar = () => d.carregar();
   const aportesPorInv = d.aportes.reduce((m, a) => ({ ...m, [a.investimento_id]: (m[a.investimento_id] ?? 0) + 1 }), {});
   const com022 = d.cadastro.some((i) => 'no_vencimento' in i);
@@ -90,6 +107,7 @@ export default function Investimentos() {
   const acoes = movel ? null : {
     aportar: (inv) => setAporte({ investimento_id: inv.id }),
     editar: (item) => setAporte({ aporte: item.ap }),
+    conferir: (item, ancora) => setConferir((c) => (c?.item === item ? null : { item, ancora })),
     resgatar: (item) => setResgate({ item }),
     resgatarInvestimento: (x) => setResgateInv({ x }),
     // o resgate de um movimento (a aba Movimentações): o pedido repartido no pop-up dele; o de um aporte, no do aporte
@@ -206,7 +224,7 @@ export default function Investimentos() {
             {aba === 'carteira'
               ? <TabelaCarteira carteira={carteira} hoje={d.hoje} movel={movel} acoes={acoes} realce={realce} mostrarEncerrados={encerrados} onEncerrados={() => setEncerrados((e) => !e)}
                 inicio={<AbasPilula abas={ABAS} valor={aba} onChange={setAba} variante="claro" altura={31} folga={3} lembrar="rf_aba" />} />
-              : <ListaMovimentos carteira={carteira} cadastro={d.cadastro} movel={movel} acoes={acoes}
+              : <ListaMovimentos carteira={carteira} cadastro={d.cadastro} movel={movel} acoes={acoes} hoje={d.hoje} onFeito={recarregar}
                 inicio={<AbasPilula abas={ABAS} valor={aba} onChange={setAba} variante="claro" altura={31} folga={3} lembrar="rf_aba" />} />}
           </div>
           {movel && <p className="mt-2 text-xs text-gray-500">Lançar, resgatar e editar ficam no computador.</p>}
@@ -214,6 +232,10 @@ export default function Investimentos() {
       )}
 
       <MenuContexto menu={mais} onFechar={() => setMais(null)} />
+      {conferir && (
+        <BalaoConferir ancora={conferir.ancora} modo="conferir" item={conferir.item} itens={carteira.itens} acoes={acoes}
+          onFechar={() => setConferir(null)} onFeito={recarregar} />
+      )}
       {cadastro && (
         <ModalCadastroCarteira cadastro={d.cadastro} aportes={d.aportes} aportesPorInv={aportesPorInv} hoje={d.hoje} com022={com022 || !d.cadastro.length} com023={com023 || !d.cadastro.length} com025={com025 || !d.cadastro.length}
           tipos={d.tipos} onTiposSalvos={recarregar} onFechar={() => setCadastro(false)} onSalvo={() => { setCadastro(false); recarregar(); }} />
